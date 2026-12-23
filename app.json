@@ -2,6 +2,7 @@
   "expo": {
     "name": "Vietlott Predictor",
     "slug": "vietlott-predictor",
+    "plugins": ["./scripts/withStorage"],
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

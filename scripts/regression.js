@@ -82,3 +82,53 @@ test('quick input keeps special equal to a main number', () => {
   assert.deepEqual(read('1 2,3,4,5 05').special, [5]);
   for (const bad of ['1 2 3 4 5', '1 2 3 4 5 -6', '1 2 3 4 5 6 7']) assert.equal(read(bad), null);
 });
+
+const { migrateStorage } = loadModule(SRC + '/storage/migrate');
+const { STORAGE_KEYS } = loadModule(SRC + '/constants');
+function legacyStore() {
+  const entries = new Map([
+    ['vp:settings', '{"simulations":250}'],
+    ['vp:predictions', '[{"id":"old","result":{"hits":2}}]'],
+    ['vp:modelStats', '{"mega645":{"adaptive":{"count":7,"params":{"windowSize":40},"adaptiveWeights":{"gap":0.2}}}}'],
+    ['vp:lastUpdate', '2025-01-01T00:00:00Z'],
+    ['other', 'ignore'],
+  ]);
+  for (const id of Object.keys(GAMES)) {
+    entries.set('vp:draws:' + id, JSON.stringify(history));
+    entries.set('vp:history:' + id, '[1,2]');
+  }
+  return {
+    entries, getAllKeys: async () => [...entries.keys()],
+    getItem: async key => entries.get(key) ?? null,
+    setItem: async (key, value) => entries.set(key, value),
+  };
+}
+test('upgrade retains original bytes and activates all five histories and learned state', async () => {
+  const store = legacyStore();
+  const before = [...store.entries];
+  await migrateStorage(store);
+  for (const [key, value] of before) {
+    assert.equal(await store.getItem(key), value);
+    if (key.startsWith('vp:')) assert.equal(await store.getItem(key.replace('vp:', 'vp:v2:')), value);
+  }
+  assert.equal(await store.getItem('vp:v2:other'), null);
+  assert.equal(JSON.parse(await store.getItem(STORAGE_KEYS.modelStats)).mega645.adaptive.count, 7);
+  for (const id of Object.keys(GAMES)) assert.ok(await store.getItem(STORAGE_KEYS.draws(id)));
+});
+test('resume after write interruption without overwriting newer data or reversing reset', async () => {
+  const store = legacyStore();
+  const write = store.setItem;
+  store.setItem = async (key,value) => {
+    if (key === STORAGE_KEYS.modelStats) throw new Error('full');
+    return write(key,value);
+  };
+  await assert.rejects(migrateStorage(store), /full/);
+  assert.equal(await store.getItem('vp:v2:migrated'), null);
+  store.setItem = write;
+  await write(STORAGE_KEYS.settings, '{}');
+  await migrateStorage(store);
+  assert.equal(await store.getItem(STORAGE_KEYS.settings), '{}');
+  await write(STORAGE_KEYS.modelStats, '{}');
+  await migrateStorage(store);
+  assert.equal(await store.getItem(STORAGE_KEYS.modelStats), '{}');
+});

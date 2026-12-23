@@ -153,10 +153,10 @@ export const SIM_RANGE = { min: 10, max: 1000, step: 10, default: 100 };
 
 // Khóa lưu trữ AsyncStorage
 export const STORAGE_KEYS = {
-  history: (gameId) => `vp:history:${gameId}`,
-  draws: (gameId) => `vp:draws:${gameId}`,
-  lastUpdate: 'vp:lastUpdate',
-  settings: 'vp:settings',
+  history: (gameId) => `vp:v2:history:${gameId}`,
+  draws: (gameId) => `vp:v2:draws:${gameId}`,
+  lastUpdate: 'vp:v2:lastUpdate',
+  settings: 'vp:v2:settings',
   modelStats: 'vp:v2:modelStats',
-  predictions: 'vp:predictions', // danh sách dự đoán đã lưu (mọi giải)
+  predictions: 'vp:v2:predictions', // danh sách dự đoán đã lưu (mọi giải)
 };

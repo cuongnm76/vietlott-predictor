@@ -1,7 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { migrateStorage } from '../storage/migrate';
 import { mergeDraws, normalizeDraw } from '../data/parser';
 import { eligible } from '../models/learning';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, Alert } from 'react-native';
 import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, MODEL_IDS, SIM_RANGE } from '../constants';
 import { getTheme } from '../theme';
 import { getJSON, setJSON, getString } from '../storage/storage';
@@ -36,7 +38,8 @@ export function AppProvider({ children }) {
 
   // Tải dữ liệu lưu trữ khi khởi động
   useEffect(() => {
-    (async () => {
+    async function initialize() {
+      await migrateStorage(AsyncStorage);
       const s = await getJSON(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
       const merged = {
         ...DEFAULT_SETTINGS,
@@ -53,7 +56,13 @@ export function AppProvider({ children }) {
       setDrawsByGame(draws);
       setLastUpdate(await getLastUpdate());
       setReady(true);
-    })();
+    }
+    function start() {
+      initialize().catch(() => Alert.alert("Không thể tải dữ liệu",
+        "Hãy kiểm tra dung lượng trống. Không gỡ ứng dụng hoặc xóa dữ liệu.",
+        [{ text: "Thử lại", onPress: start }], { cancelable: false }));
+    }
+    start();
     const sub = Appearance.addChangeListener(({ colorScheme }) => setSystemScheme(colorScheme));
     return () => sub.remove();
   }, []);
