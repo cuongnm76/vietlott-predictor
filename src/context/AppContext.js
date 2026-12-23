@@ -1,3 +1,5 @@
+import { mergeDraws, normalizeDraw } from '../data/parser';
+import { eligible } from '../models/learning';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { Appearance } from 'react-native';
 import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, MODEL_IDS, SIM_RANGE } from '../constants';
@@ -127,7 +129,7 @@ export function AppProvider({ children }) {
     [drawsByGame, settings, modelStats, paramsFor]
   );
 
-  // Tạo dự đoán cho TẤT CẢ 4 mô hình cùng lúc, mỗi mô hình mô phỏng n lần
+  // Tạo dự đoán cho TẤT CẢ 6 mô hình cùng lúc, mỗi mô hình mô phỏng n lần
   const makeAllPredictions = useCallback(
     (gameId) => {
       const draws = drawsByGame[gameId] || [];
@@ -149,8 +151,8 @@ export function AppProvider({ children }) {
     async (list) => {
       const items = list.map((p) => ({ ...p, id: p.id || newId(), saved: true }));
       const next = [...items, ...predictions];
+      if (!await setJSON(STORAGE_KEYS.predictions, next)) throw new Error('Hãy kiểm tra dung lượng bộ nhớ.');
       setPredictions(next);
-      await setJSON(STORAGE_KEYS.predictions, next);
       return items;
     },
     [predictions]
@@ -180,22 +182,16 @@ export function AppProvider({ children }) {
   const inputResult = useCallback(
     async (gameId, actualDraw, extras = []) => {
       // 1) thêm vào dữ liệu lịch sử (để mô hình học) — giữ cả kỳ khác cùng ngày (Lotto 13h & 21h)
-      const keyOf = (d) =>
-        d.date + '|' + ((d.main && d.main.join('-')) || (d.special && d.special.join('-')) || '');
-      const draws = [...(drawsByGame[gameId] || [])];
-      for (const nd of [actualDraw, ...(extras || [])]) {
-        const idx = draws.findIndex((d) => keyOf(d) === keyOf(nd));
-        if (idx >= 0) draws[idx] = nd;
-        else draws.push(nd);
-      }
-      draws.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+      actualDraw = normalizeDraw(GAMES[gameId],actualDraw);
+      if (!actualDraw) throw new Error('Kết quả không hợp lệ');
+      const draws = mergeDraws(gameId,[...await getDraws(gameId),...extras,actualDraw]);
       const nextDraws = { ...drawsByGame, [gameId]: draws };
       setDrawsByGame(nextDraws);
       await setJSON(STORAGE_KEYS.draws(gameId), draws);
 
       // 2) đánh giá các dự đoán đã lưu của giải này chưa có kết quả
       const targets = predictions.filter(
-        (p) => p.gameId === gameId && !p.result
+        (p) => eligible(p,gameId,actualDraw)
       );
       const history = draws.filter((d) => d.date < actualDraw.date);
       const lr = settings.params.adaptive?.learningRate ?? 0.3;
@@ -233,7 +229,7 @@ export function AppProvider({ children }) {
       setPredictions(nextPreds);
       await setJSON(STORAGE_KEYS.predictions, nextPreds);
 
-      return { evaluatedCount: evaluated.length };
+      return { evaluatedCount: evaluated.length, related: nextPreds.filter(p => evalMap[p.id]) };
     },
     [drawsByGame, predictions, modelStats, settings]
   );

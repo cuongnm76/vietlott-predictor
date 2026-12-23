@@ -1,3 +1,4 @@
+import { parseQuick } from '../data/parser';
 import React, { useState, useLayoutEffect } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Text, Platform, Alert } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -61,7 +62,7 @@ function Stepper({ value, onChange, min, max, theme }) {
 export default function ResultInputScreen({ route, navigation }) {
   const { gameId } = route.params;
   const game = GAMES[gameId];
-  const { theme, inputResult, predictions, searchResultOnline } = useApp();
+  const { theme, inputResult, searchResultOnline } = useApp();
 
   const [date, setDate] = useState(new Date());
   const [showPicker, setShowPicker] = useState(false);
@@ -89,7 +90,12 @@ export default function ResultInputScreen({ route, navigation }) {
       const prizes = {};
       const all = [];
       for (const spec of PRIZE_INPUTS) {
-        const nums = (String(prize3d[spec.key]).match(/\d{3}/g) || []).slice(0, spec.count);
+        const raw = prize3d[spec.key].replace(/ /g,'');
+        if (raw.length !== spec.count * 3) {
+          Alert.alert(spec.label, 'Cần đủ ' + spec.count + ' bộ ba chữ số.');
+          return null;
+        }
+        const nums = raw.match(/\d{3}/g);
         if (nums.length) {
           prizes[spec.key] = nums;
           all.push(...nums);
@@ -104,6 +110,10 @@ export default function ResultInputScreen({ route, navigation }) {
       return { date: iso, id: 'manual', special: special.slice(0, game.sets), all, digits, prizes };
     }
     // standard
+    if (main.length !== game.mainCount || (game.special && special.length !== game.special.count)) {
+      Alert.alert('Vui lòng chọn đủ số');
+      return null;
+    }
     const uniq = new Set(main);
     if (uniq.size !== main.length) {
       Alert.alert('Số trùng', 'Các số chính không được trùng nhau.');
@@ -115,14 +125,13 @@ export default function ResultInputScreen({ route, navigation }) {
   const onSave = async () => {
     const actual = buildActual();
     if (!actual) return;
-    const { evaluatedCount } = await inputResult(gameId, actual);
+    const { evaluatedCount, related } = await inputResult(gameId, actual);
     // hiển thị so sánh
-    const related = predictions.filter((p) => p.gameId === gameId);
     setComparison({ actual, evaluatedCount, related });
     Alert.alert(
       'Đã lưu kết quả',
       evaluatedCount > 0
-        ? `Đã so sánh & cập nhật ${evaluatedCount} dự đoán. AI đã tinh chỉnh tham số mô hình.`
+        ? `Đã so sánh & cập nhật ${evaluatedCount} dự đoán. Đã cập nhật thống kê.`
         : 'Đã lưu. Chưa có dự đoán nào của giải này để so sánh.'
     );
   };
@@ -150,21 +159,14 @@ export default function ResultInputScreen({ route, navigation }) {
 
   // Nhập nhanh: tách các số trong chuỗi rồi tự điền vào ô (giảm dần)
   const applyQuick = () => {
-    const nums = (quick.match(/\d+/g) || []).map((x) => parseInt(x, 10));
-    const valid = nums.filter((n) => n >= game.mainMin && n <= game.mainMax);
-    const uniq = [...new Set(valid)];
-    if (uniq.length < game.mainCount) {
-      Alert.alert(
-        'Chưa đủ số',
-        `Hãy nhập ít nhất ${game.mainCount} số trong khoảng ${game.mainMin}–${game.mainMax}, cách nhau bởi dấu cách hoặc phẩy.`
-      );
+    const parsed = parseQuick(game,toISODate(date),quick);
+    if (!parsed || parsed.bonus != null) {
+      Alert.alert('Bộ số không hợp lệ', 'Nhập đúng ' + game.mainCount + ' số chính khác nhau' +
+        (game.special ? ' và một số đặc biệt từ 1 đến 12.' : '.'));
       return;
     }
-    setMain(uniq.slice(0, game.mainCount).sort((a, b) => b - a));
-    if (game.special && uniq.length > game.mainCount) {
-      const sp = uniq[game.mainCount];
-      if (sp >= game.special.min && sp <= game.special.max) setSpecial([sp]);
-    }
+    setMain([...parsed.main].reverse());
+    setSpecial(parsed.special);
     setQuick('');
   };
 
@@ -177,8 +179,7 @@ export default function ResultInputScreen({ route, navigation }) {
       if (info && info.found) {
         const extras = info.extras || [];
         fillFromDraw(info.found);
-        const { evaluatedCount } = await inputResult(gameId, info.found, extras);
-        const related = predictions.filter((p) => p.gameId === gameId);
+        const { evaluatedCount, related } = await inputResult(gameId, info.found, extras);
         setComparison({ actual: info.found, evaluatedCount, related });
         Alert.alert(
           'Đã tìm thấy & lưu',
@@ -186,7 +187,7 @@ export default function ResultInputScreen({ route, navigation }) {
             (extras.length > 0 ? `Đã lưu thêm ${extras.length} kỳ khác cùng ngày (vd Lotto kỳ 13h). ` : '') +
             (game.type === 'digit3' ? 'Đã lưu toàn bộ các giải. ' : '') +
             (evaluatedCount > 0
-              ? `Đã so sánh ${evaluatedCount} dự đoán; AI đã tinh chỉnh tham số.`
+              ? `Đã so sánh ${evaluatedCount} dự đoán; đã cập nhật thống kê.`
               : 'Chưa có dự đoán nào để so sánh.')
         );
       } else {
@@ -239,7 +240,7 @@ export default function ResultInputScreen({ route, navigation }) {
         {game.type === 'digit3' ? (
           <View>
             <AppText muted size={12} style={{ marginBottom: 8 }}>
-              Nhập kết quả TẤT CẢ các giải (mỗi số 3 chữ số, cách nhau bởi dấu cách). Bắt buộc giải Đặc biệt.
+              Nhập kết quả TẤT CẢ các giải (mỗi số 3 chữ số, cách nhau bởi dấu cách). Cần đủ 20 bộ số.
             </AppText>
             {PRIZE_INPUTS.map((spec) => (
               <View key={spec.key} style={{ marginBottom: 12 }}>
@@ -280,8 +281,8 @@ export default function ResultInputScreen({ route, navigation }) {
               <TextInput
                 value={quick}
                 onChangeText={setQuick}
-                keyboardType="number-pad"
-                placeholder={`VD: 32 31 24 11 5${game.special ? ' 7' : ''}`}
+                keyboardType="default"
+                placeholder={`VD: 32 31 24 11 5${game.special ? ' 7' : ' 2'}`}
                 placeholderTextColor={theme.textMuted}
                 style={{
                   flex: 1,
@@ -363,7 +364,7 @@ export default function ResultInputScreen({ route, navigation }) {
           </AppText>
           {comparison.related.length === 0 ? (
             <AppText muted size={13}>
-              Chưa có dự đoán nào cho giải này.
+              Chỉ chấm dự đoán chưa có kết quả, tạo trước ngày quay (giờ Việt Nam).
             </AppText>
           ) : (
             comparison.related.slice(0, 10).map((p) => (

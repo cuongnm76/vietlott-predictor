@@ -1,3 +1,4 @@
+import BacktestCard from '../components/BacktestCard';
 import React, { useState, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity, Text } from 'react-native';
 import { useApp } from '../context/AppContext';
@@ -24,7 +25,7 @@ export default function StatisticsScreen() {
 
   const summary = useMemo(() => summarizeStats(modelStats, gameId), [modelStats, gameId]);
   const rec = useMemo(() => recommendModel(modelStats, gameId), [modelStats, gameId]);
-  const draws = drawsByGame[gameId] || [];
+  const draws = useMemo(() => drawsByGame[gameId] || [], [drawsByGame,gameId]);
 
   const perfData = MODEL_IDS.map((m) => ({
     label: MODEL_META[m].name.split(' ')[0],
@@ -82,9 +83,10 @@ export default function StatisticsScreen() {
         <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
           <Stat label="Kỳ dữ liệu" value={draws.length} theme={theme} />
           <Stat label="Lượt đánh giá" value={totalEval} theme={theme} />
-          <Stat label="Mô hình tốt nhất" value={MODEL_META[rec.model].name.split(' ')[0]} theme={theme} small />
+          <Stat label="Mô hình tốt nhất" value={totalEval ? MODEL_META[rec.model].name.split(' ')[0] : "—"} theme={theme} small />
         </Card>
 
+        <BacktestCard key={gameId} game={game} draws={draws} />
         <SectionTitle>Hiệu suất mô hình (% trúng)</SectionTitle>
         <Card>
           {totalEval === 0 ? (
@@ -132,7 +134,7 @@ export default function StatisticsScreen() {
           {totalEval > 0 ? (
             <View style={{ backgroundColor: theme.success + '22', borderRadius: 10, padding: 12, marginTop: 8 }}>
               <AppText size={13} color={theme.success}>
-                💡 Nên dùng mô hình <Text style={{ fontWeight: '800' }}>{MODEL_META[rec.model].name}</Text> cho {game.name} (tỉ lệ trúng {pct(rec.hitRate)}).
+                💡 Mô hình có tỉ lệ khớp cao nhất trong lịch sử đã chấm là <Text style={{ fontWeight: '800' }}>{MODEL_META[rec.model].name}</Text> cho {game.name} (tỉ lệ trúng {pct(rec.hitRate)}).
               </AppText>
             </View>
           ) : null}

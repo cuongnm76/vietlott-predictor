@@ -1,88 +1,29 @@
-# Vietlott Predictor
+# Vietlott Predictor 2.0
 
-Ứng dụng Android dự đoán kết quả xổ số Vietlott dựa trên dữ liệu lịch sử, 4 mô hình thống kê và một mô hình AI tự học. Viết bằng **React Native (Expo SDK 51)**, hoạt động **offline** (lưu cục bộ bằng AsyncStorage), giao diện **tiếng Việt**, hỗ trợ **sáng/tối**, tối ưu cho Android 14+.
+Ứng dụng Android tiếng Việt dùng React Native và Expo SDK 51 để phân tích Power 6/55, Mega 6/45, Loto 5/35, Max 3D và Max 3D Pro. Dữ liệu đã tải và lịch sử dự đoán được lưu cục bộ bằng AsyncStorage.
 
-> ⚠️ Ứng dụng chỉ mang tính tham khảo/giải trí. Kết quả xổ số là ngẫu nhiên; không mô hình nào đảm bảo trúng thưởng.
+**Kết quả xổ số có tính ngẫu nhiên.** Số khớp trong lịch sử và mức đồng thuận khi mô phỏng đều không cho biết xác suất trúng thưởng.
 
-## Tính năng
+## Dùng ứng dụng
 
-- **5 loại giải**: Power 6/55, Mega 6/45, Loto 5/35, Max 3D, Max 3D Pro.
-- **Tải dữ liệu lịch sử** từ GitHub (`vietvudanh/vietlott-data`) và lưu offline; nút *Cập nhật dữ liệu* trên Trang chủ.
-- **4 mô hình dự báo**: Ngẫu nhiên, Tần suất, Markov Chain, Thích ứng (AI) — có độ tin cậy riêng và tham số điều chỉnh được.
-- **Nhập kết quả thực tế** (chọn ngày + nhập số) → tự so sánh với dự đoán → cập nhật thống kê.
-- **AI tự học**: sau mỗi kết quả, mô hình Thích ứng tự điều chỉnh trọng số các thành phần theo hiệu suất đo được để tăng độ chính xác.
-- **Thống kê & biểu đồ**: hiệu suất mô hình (cột), xu hướng độ chính xác (đường), tần suất số (heatmap), khuyến nghị mô hình tốt nhất.
-- **Cài đặt**: mô hình mặc định, slider tham số, đặt lại mặc định, chủ đề sáng/tối/tự động.
+1. Chọn **Cập nhật dữ liệu** ở Trang chủ khi có mạng. Dữ liệu lịch sử lấy từ [vietlott-data](https://github.com/vietvudanh/vietlott-data).
+2. Vào **Thống kê**, chọn giải và **Chạy backtest** để so sánh sáu mô hình. Cần ít nhất 51 kỳ hợp lệ. Có thể dừng giữa chừng mà không làm thay đổi thống kê cá nhân.
+3. Tạo dự đoán để lưu sáu bộ số. Đồng thuận là tỉ lệ phiếu trung bình của các số chính được chọn qua các lượt mô phỏng.
+4. Nhập hoặc tra kết quả theo ngày. Ứng dụng chỉ chấm các dự đoán chưa có kết quả, tạo trước ngày quay theo giờ Việt Nam. Hãy nhập kỳ cần đối chiếu trước vì dự đoán chưa gắn mã kỳ đích. Với Loto, tra cứu theo ngày chấm theo kỳ chính được trả về và lưu kèm kỳ còn lại nếu có.
+5. Trong **Cài đặt**, có thể đổi giao diện, số lượt mô phỏng, tham số hoặc đặt lại dữ liệu học.
 
-## Lấy file APK
+Phiên bản 2 giữ lịch sử dự đoán và dùng khóa thống kê mới để tránh trộn cách chấm cũ và mới. Nên cập nhật lại dữ liệu sau khi nâng cấp.
 
-### Cách 1 — GitHub Actions tự build (khuyên dùng, không cần cài Android Studio)
+## Phát triển
 
-1. Tạo repo mới trên GitHub và đẩy toàn bộ thư mục này lên (nhánh `main`):
-   ```bash
-   git init
-   git add .
-   git commit -m "Vietlott Predictor"
-   git branch -M main
-   git remote add origin https://github.com/<tài-khoản>/vietlott-predictor.git
-   git push -u origin main
-   ```
-2. Mỗi lần push, workflow `.github/workflows/build-apk.yml` sẽ tự chạy. Vào tab **Actions** → chọn lần chạy mới nhất → mục **Artifacts** → tải **`vietlott-predictor-apk`**.
-3. Giải nén, copy file `app-release.apk` sang điện thoại và cài (bật "Cài từ nguồn không xác định").
+Dùng Node.js 20 trở lên và npm. Cần Android SDK để chạy trên thiết bị hoặc máy ảo.
 
-> Muốn có trang Release tải trực tiếp: tạo tag `git tag v1.0.0 && git push --tags`, APK sẽ được đính kèm vào Release.
-
-### Cách 2 — Build trên máy của bạn
-
-Yêu cầu: **Node 18+**, **JDK 17**, **Android SDK** (qua Android Studio), biến môi trường `ANDROID_HOME`.
-
-```bash
-npm install --legacy-peer-deps
-npx expo prebuild --platform android --no-install
-cd android
-./gradlew assembleRelease         # Windows: gradlew.bat assembleRelease
-```
-APK nằm ở: `android/app/build/outputs/apk/release/app-release.apk`.
-
-Chạy thử trên máy ảo/điện thoại đang cắm USB: `npx expo run:android`.
-
-### Cách 3 — EAS Build (đám mây của Expo)
-
-```bash
-npm install -g eas-cli
-eas login
-eas build -p android --profile preview   # xuất file .apk
+```sh
+npm ci
+npm test
+npm run android
 ```
 
-## Kiểm thử logic
+Kiểm tra đóng gói bằng `npx expo export --platform android`. Để tạo APK, xem [hướng dẫn build](HUONG-DAN-BUILD-APK.md) và workflow Build Android APK.
 
-```bash
-npm test     # chạy scripts/selftest.js: kiểm tra parser, 4 mô hình, AI tự học
-```
-
-## Cấu trúc
-
-```
-App.js                      Điểm vào, providers + điều hướng
-src/
-  constants.js              Cấu hình giải, mô hình, tham số, khóa lưu trữ
-  theme.js                  Bảng màu sáng/tối
-  utils.js                  Hàm tiện ích (định dạng ngày, %)
-  context/AppContext.js     Trạng thái toàn cục + hành động (lưu, dự đoán, nhập KQ)
-  storage/storage.js        Lớp bọc AsyncStorage
-  data/parser.js            Phân tích .jsonl -> chuẩn hóa kỳ quay
-  data/dataService.js       Tải dữ liệu GitHub + cache offline
-  models/scoring.js         Hàm tính điểm (tần suất, Markov...)
-  models/predict.js         Điều phối dự đoán 4 mô hình
-  models/learning.js        AI tự học: đánh giá + điều chỉnh trọng số
-  components/               UI dùng chung, quả bóng số, biểu đồ SVG
-  navigation/index.js       Tab + Stack
-  screens/                  Home, Prediction, ResultInput, History, Statistics, Settings
-.github/workflows/build-apk.yml   CI tự biên dịch APK
-```
-
-## Ghi chú kỹ thuật
-
-- `minSdkVersion 24`, `target/compileSdkVersion 34` (chạy tốt trên Android 14+).
-- Tất cả tính năng hoạt động offline sau lần cập nhật dữ liệu đầu tiên.
-- Dữ liệu/dự đoán/cài đặt lưu bằng AsyncStorage trên máy người dùng.
+Xem [kiến trúc, cách tái lập và bảng kết quả backtest](TECHNICAL.md).

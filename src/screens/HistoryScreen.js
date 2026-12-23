@@ -82,7 +82,7 @@ export default function HistoryScreen() {
 
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                   <AppText muted size={11}>
-                    {formatDateTimeVN(p.createdAt)} • tin cậy {pct(p.confidence)}
+                    {formatDateTimeVN(p.createdAt)}
                   </AppText>
                   {p.result ? (
                     <AppText

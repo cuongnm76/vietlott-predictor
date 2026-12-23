@@ -45,13 +45,13 @@ export function evaluatePrediction(gameId, prediction, actual) {
     );
     const realSet = new Set(pool);
     let hits = 0;
-    for (const p of predicted) if (realSet.has(p)) hits++;
+    for (const p of new Set(predicted)) if (realSet.has(p)) hits++;
     return { hits, possible: game.sets };
   }
   // standard
   const realMain = new Set(actual.main || []);
   let hits = 0;
-  for (const n of prediction.numbers || []) if (realMain.has(n)) hits++;
+  for (const n of new Set(prediction.numbers || [])) if (realMain.has(n)) hits++;
   let possible = game.mainCount;
   if (game.special && prediction.special && actual.special) {
     const realSpecial = new Set(actual.special);
@@ -151,7 +151,8 @@ export function tuneParameters(stats, gameId, history, actual, baseParams = {}, 
           bestVal = v;
         }
       }
-      const moved = (1 - lr) * base + lr * bestVal;
+      // A fractional grid step would round back to base at the default learning rate.
+      const moved = lr > 0 ? bestVal : base;
       tuned[key] = snap(moved, step, lo, hi, isInt);
     }
     stat.params = tuned;
@@ -166,6 +167,7 @@ export function tuneParameters(stats, gameId, history, actual, baseParams = {}, 
 // Trả về { stats, evaluated: [{id, hits, possible}] }
 export function recordResult(stats, gameId, predictions, actual, history = [], baseParams = {}, learningRate = 0.3) {
   const evaluated = [];
+  if (!predictions.length) return { stats, evaluated };
   for (const pred of predictions) {
     const r = evaluatePrediction(gameId, pred, actual);
     const stat = ensure(stats, gameId, pred.model);
@@ -204,4 +206,11 @@ export function recommendModel(stats, gameId) {
     }
   });
   return { model: best, hitRate: bestRate < 0 ? 0 : bestRate };
+}
+
+// Dates alone cannot establish the order of creation and draw on the same day.
+export function eligible(pred, gameId, actual) {
+  if (pred.result || pred.gameId !== gameId || !Number.isFinite(Date.parse(pred.createdAt))) return false;
+  const vietnamDay = ms => new Date(ms + 7*3600000).toISOString().slice(0,10);
+  return vietnamDay(Date.parse(pred.createdAt)) < actual.date && actual.date <= vietnamDay(Date.now());
 }

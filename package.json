@@ -1,12 +1,13 @@
 {
   "name": "vietlott-predictor",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android --no-install",
-    "test": "node scripts/selftest.js"
+    "test": "node scripts/selftest.js && node --test scripts/regression.js",
+    "benchmark": "node scripts/benchmark.js"
   },
   "dependencies": {
     "expo": "~51.0.39",

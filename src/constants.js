@@ -2,7 +2,7 @@
 
 // Nguồn dữ liệu lịch sử trên GitHub (raw)
 export const DATA_BASE_URL =
-  'https://raw.githubusercontent.com/vietvudanh/vietlott-data/master/data';
+  'https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data';
 
 // Định nghĩa 4 (5) loại giải thưởng được hỗ trợ
 // type:
@@ -86,37 +86,31 @@ export const MODEL_META = {
     id: 'random',
     name: 'Ngẫu nhiên',
     desc: 'Chọn ngẫu nhiên, không dựa trên dữ liệu lịch sử.',
-    baseConfidence: 0.1,
   },
   frequency: {
     id: 'frequency',
     name: 'Tần suất',
     desc: 'Ưu tiên các số xuất hiện thường xuyên nhất.',
-    baseConfidence: 0.5,
   },
   markov: {
     id: 'markov',
     name: 'Markov Chain',
     desc: 'Dự báo theo xác suất chuyển tiếp giữa các kỳ.',
-    baseConfidence: 0.4,
   },
   bayesian: {
     id: 'bayesian',
     name: 'Bayesian',
     desc: 'Hậu nghiệm Dirichlet với suy giảm theo thời gian (half-life) — ước lượng xác suất hiện đại cho dữ liệu ngẫu nhiên.',
-    baseConfidence: 0.5,
   },
   gap: {
     id: 'gap',
     name: 'Chu kỳ (Gap)',
     desc: 'Phân tích khoảng cách xuất hiện — ưu tiên số "đến hạn" lâu chưa ra so với chu kỳ trung bình.',
-    baseConfidence: 0.4,
   },
   adaptive: {
     id: 'adaptive',
     name: 'Thích ứng (AI)',
     desc: 'Ensemble học trực tuyến: kết hợp mọi mô hình với trọng số tự học từ kết quả thực tế.',
-    baseConfidence: 0.6,
   },
 };
 
@@ -163,6 +157,6 @@ export const STORAGE_KEYS = {
   draws: (gameId) => `vp:draws:${gameId}`,
   lastUpdate: 'vp:lastUpdate',
   settings: 'vp:settings',
-  modelStats: 'vp:modelStats',
+  modelStats: 'vp:v2:modelStats',
   predictions: 'vp:predictions', // danh sách dự đoán đã lưu (mọi giải)
 };

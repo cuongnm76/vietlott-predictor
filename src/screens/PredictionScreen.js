@@ -1,16 +1,10 @@
 import React, { useState, useLayoutEffect } from 'react';
-import { View, ScrollView, Text } from 'react-native';
+import { View, ScrollView, Text, Alert } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { GAMES, MODEL_META } from '../constants';
 import { Card, AppText, Button, Pill, SectionTitle, Divider } from '../components/ui';
 import { NumberRow } from '../components/NumberBall';
 import { pct } from '../utils';
-
-function confidenceColor(c, theme) {
-  if (c >= 0.55) return theme.success;
-  if (c >= 0.35) return theme.warning;
-  return theme.danger;
-}
 
 export default function PredictionScreen({ route, navigation }) {
   const { gameId } = route.params;
@@ -29,10 +23,16 @@ export default function PredictionScreen({ route, navigation }) {
     setSaving(true);
     await new Promise((r) => setTimeout(r, 30));
     // Mỗi mô hình chạy mô phỏng rồi đưa ra 1 bộ số; hiển thị theo từng mô hình và tự lưu
-    const list = makeAllPredictions(gameId);
-    setResults(list);
-    await savePredictions(list);
-    setSaving(false);
+    try {
+      const list = makeAllPredictions(gameId);
+      await savePredictions(list);
+      setResults(list);
+    } catch (error) {
+      setResults(null);
+      Alert.alert('Không thể lưu dự đoán', error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -50,7 +50,7 @@ export default function PredictionScreen({ route, navigation }) {
         {drawCount === 0 ? (
           <View style={{ backgroundColor: theme.warning + '22', borderRadius: 10, padding: 10, marginTop: 10 }}>
             <AppText size={12} color={theme.warning}>
-              Chưa có dữ liệu lịch sử. Hãy bấm "Cập nhật dữ liệu" ở Trang chủ để các mô hình dự đoán chính xác hơn.
+              Chưa có dữ liệu lịch sử. Hãy bấm "Cập nhật dữ liệu" ở Trang chủ để phân tích lịch sử.
             </AppText>
           </View>
         ) : null}
@@ -71,14 +71,7 @@ export default function PredictionScreen({ route, navigation }) {
             <Card key={p.id} style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <Pill label={p.modelName} color={game.color} />
-                <View style={{ alignItems: 'flex-end' }}>
-                  <AppText muted size={11}>
-                    Độ tin cậy
-                  </AppText>
-                  <AppText weight="800" size={16} color={confidenceColor(p.confidence, theme)}>
-                    {pct(p.confidence)}
-                  </AppText>
-                </View>
+                <AppText weight="700" color={game.color}>Đồng thuận {pct(p.consensus)}</AppText>
               </View>
               <View style={{ alignItems: 'center', paddingVertical: 4 }}>
                 <NumberRow
@@ -95,7 +88,7 @@ export default function PredictionScreen({ route, navigation }) {
               ) : null}
               {p.sims ? (
                 <AppText muted size={11} style={{ textAlign: 'center', marginTop: 8 }}>
-                  🔁 {p.sims} lần mô phỏng • tỷ lệ xuất hiện {pct(p.consensus)}
+                  🔁 {p.sims} lần mô phỏng • không biểu thị xác suất trúng
                 </AppText>
               ) : null}
             </Card>
