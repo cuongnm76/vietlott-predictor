@@ -4,7 +4,7 @@ const { loadModule, SRC } = require('./load');
 const { normalizeDraw, mergeDraws, parseGameData } = loadModule(SRC + '/data/parser');
 const { GAMES, MODEL_IDS } = loadModule(SRC + '/constants');
 const { backtest, startBacktest, seeded } = loadModule(SRC + '/models/backtest');
-const { eligible, evaluatePrediction, recordResult } = loadModule(SRC + '/models/learning');
+const { evaluatePrediction, recordResult } = loadModule(SRC + '/models/learning');
 const { predictSimulated } = loadModule(SRC + '/models/predict');
 const { bayesianScores } = loadModule(SRC + '/models/scoring');
 const date = '2024-02-29';
@@ -44,12 +44,8 @@ test('Max 3D keeps zeros and counts a match once', () => {
   assert.equal(evaluatePrediction('max3d', { numbers: ['007', '007'] }, actual).hits, 1);
   assert.throws(() => backtest('max3d', [actual], { warmup: 1 }));
 });
-test('Vietnam date boundary and repeat scoring', () => {
-  const p = { gameId: 'mega645', createdAt: '2024-02-28T16:59:59Z' };
-  assert.ok(eligible(p, p.gameId, { date }));
-  assert.ok(eligible({ ...p, createdAt: '2024-02-28T17:00:00Z' }, p.gameId, { date }));
-  assert.ok(!eligible({ ...p, result: {} }, p.gameId, { date }));
-  assert.deepEqual(recordResult({}, p.gameId, [], mega({})).stats, {});
+test('no training on empty evaluation', () => {
+  assert.deepEqual(recordResult({}, 'mega645', [], mega({})).stats, {});
 });
 test('Bayesian categorical distribution sums to one', () => {
   const s = bayesianScores([result, result], 1, 45);
@@ -133,45 +129,74 @@ test('resume after write interruption without overwriting newer data or reversin
   assert.equal(await store.getItem(STORAGE_KEYS.modelStats), '{}');
 });
 
-const { compareResult, drawKey } = loadModule(SRC + '/models/compare');
+const { compareResult, learnDisplayed, latestBatch } = loadModule(SRC + '/models/compare');
 const batch = (offset = 0) => MODEL_IDS.map((model,i) => ({
-  id: String(i + offset), gameId:'mega645', model,
+  id: String(i + offset), saved:true, batch:1000+offset, gameId:'mega645', model,
   createdAt:'2024-02-29T02:00:00Z', numbers:model === 'frequency' ? result : [7,8,9,10,11,12],
 }));
-const compare = (predictions, stats = {}) => compareResult('mega645',mega({}),predictions,stats,[],{});
-test('same-day save shows every batch, learns once and survives reload',()=>{
-  const other = {...batch()[0],gameId:'power655',id:'other'};
-  const first = compare([...batch(),...batch(6),other]);
-  assert.equal(first.evaluatedCount,12);
-  assert.equal(first.related.length,12);
-  assert.equal(first.predictions.at(-1).result,undefined);
-  const ai = first.stats.mega645.adaptive;
-  assert.equal(ai.learningSteps,1);
-  assert.equal(ai.drawRates.frequency.count,1);
-  assert.equal(ai.drawRates.frequency.sum,1);
-  assert.ok(ai.adaptiveWeights.frequency > 0.3);
-  const saved = JSON.parse(JSON.stringify(first));
-  const again = compare(saved.predictions,saved.stats);
+const compare = predictions => compareResult('mega645',mega({}),predictions);
+test('only latest displayed six for this game, no fallback after reload',()=>{
+  const other = batch(30).map(p=>({...p,gameId:'power655'}));
+  const first = compare([...other,...batch(),...batch(6)]);
+  assert.equal(first.evaluatedCount,6);
+  assert.deepEqual(first.related.map(p=>p.id),batch(6).map(p=>p.id));
+  assert.ok(first.predictions.slice(0,12).every(p=>!p.result));
+  const again = compare(JSON.parse(JSON.stringify(first.predictions)));
   assert.equal(again.evaluatedCount,0);
   assert.deepEqual(again.related,first.related);
   assert.deepEqual(again.stats,first.stats);
 });
-test('retrospective comparisons never train or consume pending predictions',()=>{
-  const p = batch();
-  p[0].knownDraws = [drawKey(mega({}))];
-  p[1].createdAt = '2024-02-29T17:00:00Z';
-  const r = compare(p.slice(0,2));
-  assert.equal(r.related.length,2);
-  assert.ok(r.related.every(x=>x.preview));
-  assert.deepEqual(r.stats,{});
-  assert.ok(r.predictions.every(x=>!x.result));
+test('incomplete latest batch never borrows earlier numbers',()=>{
+  assert.throws(()=>compare([...batch(10).slice(1),...batch()]));
+  assert.equal(latestBatch('mega645',[]).length,0);
 });
-test('a new draw updates learned weights after the first save',()=>{
-  const first = compare(batch());
-  const next = compareResult('mega645',mega({date:'2024-03-01',result:[7,8,9,10,11,12]}),
-    [...batch(10),...first.predictions],first.stats,[],{});
-  assert.equal(next.evaluatedCount,6);
-  assert.equal(next.stats.mega645.adaptive.learningSteps,2);
-  assert.ok(next.stats.mega645.adaptive.adaptiveWeights.frequency <
-    first.stats.mega645.adaptive.adaptiveWeights.frequency);
+test('internal candidates and unpaired rows never train',()=>{
+  const saved=compare(batch()).predictions;
+  const fake = saved.map(p=>({...p,batch:2000,displayed:false}));
+  const sims = saved.map(p=>({...p,batch:3000,saved:false}));
+  assert.deepEqual(learnDisplayed([...saved,...fake,...sims,...batch(40)]),learnDisplayed(saved));
+  assert.deepEqual(latestBatch('mega645',[...saved,...fake,...sims]),saved);
+});
+test('all 205 batches influence AI even after chart truncation',()=>{
+  const first=compare(batch());
+  const rows=[...first.predictions];
+  for(let i=1;i<=204;i++){
+    const r=compareResult('mega645',mega({result:[7,8,9,10,11,12]}),batch(i*6));
+    rows.push(...r.predictions);
+  }
+  const stats=learnDisplayed(rows).mega645;
+  assert.equal(stats.adaptive.samples,1230);
+  assert.equal(stats.adaptive.learningSteps,205);
+  assert.equal(stats.frequency.history.length,200);
+  assert.equal(stats.frequency.hitRate,1/205);
+  assert.ok(stats.adaptive.adaptiveWeights.frequency > learnDisplayed(rows.slice(6)).mega645.adaptive.adaptiveWeights.frequency);
+});
+test('correction requires confirmation and replaces exactly one batch',()=>{
+  const first=compare(batch()).predictions;
+  const next=compare([...batch(10),...first]);
+  const actual=mega({result:[7,8,9,10,11,12]});
+  assert.equal(compareResult('mega645',actual,next.predictions).needsConfirmation,true);
+  const fixed=compareResult('mega645',actual,next.predictions,0.3,true);
+  assert.deepEqual(fixed.predictions.slice(6),first);
+  assert.equal(fixed.stats.mega645.frequency.hitRate,0.5);
+  assert.equal(fixed.stats.mega645.adaptive.samples,12);
+});
+test('legacy results are rescored and explicit reset is respected',()=>{
+  const old=compare(batch()).predictions;
+  old.forEach(p=>p.result.hits=0);
+  assert.equal(learnDisplayed(old).mega645.frequency.totalHits,6);
+  assert.deepEqual(learnDisplayed(old.map(p=>({...p,excluded:true}))),{});
+});
+test('legacy arrays and paged storage round-trip without losing older pairs',async()=>{
+  const {readPredictions,predictionEntries}=loadModule(SRC+'/storage/predictions');
+  const store=legacyStore();
+  const rows=Array.from({length:205},(_,i)=>compare(batch(6*i)).predictions).flat();
+  await store.setItem(STORAGE_KEYS.predictions,JSON.stringify(rows));
+  assert.deepEqual(await readPredictions(store),rows);
+  for(const [key,value] of predictionEntries(rows,0)) await store.setItem(key,value);
+  const restored=await readPredictions(store);
+  assert.deepEqual(restored,rows);
+  assert.equal(learnDisplayed(restored).mega645.adaptive.samples,1230);
+  store.entries.delete(STORAGE_KEYS.predictions+':part:1');
+  await assert.rejects(readPredictions(store),/Thiếu/);
 });

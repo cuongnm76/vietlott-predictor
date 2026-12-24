@@ -19,19 +19,25 @@ export default function PredictionScreen({ route, navigation }) {
 
   const drawCount = (drawsByGame[gameId] || []).length;
 
-  const generate = async () => {
-    setSaving(true);
-    await new Promise((r) => setTimeout(r, 30));
-    // Mỗi mô hình chạy mô phỏng rồi đưa ra 1 bộ số; hiển thị theo từng mô hình và tự lưu
-    try {
-      const list = makeAllPredictions(gameId);
-      await savePredictions(list);
-      setResults(list);
-    } catch (error) {
+  // Commit only final rows once the results screen has rendered.
+  const committed = React.useRef(null);
+  React.useEffect(() => {
+    if (!results || committed.current === results) return;
+    committed.current = results;
+    savePredictions(results).catch(error => {
       setResults(null);
       Alert.alert('Không thể lưu dự đoán', error.message);
-    } finally {
+    }).finally(() => setSaving(false));
+  }, [results,savePredictions]);
+
+  const generate = () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      setResults(makeAllPredictions(gameId));
+    } catch (error) {
       setSaving(false);
+      Alert.alert('Không thể tạo dự đoán',error.message);
     }
   };
 
@@ -65,7 +71,7 @@ export default function PredictionScreen({ route, navigation }) {
       {results ? (
         <>
           <AppText muted size={11} style={{ textAlign: 'center', marginTop: 14, marginBottom: 4 }}>
-            ✓ Mỗi mô hình đã mô phỏng và đưa ra một bộ số. Tất cả đã tự động lưu vào Lịch sử.
+            {saving ? 'Đang lưu 6 bộ số…' : '✓ Đã lưu 6 bộ số. Lần nhập kết quả tới sẽ chấm đúng 6 bộ này.'}
           </AppText>
           {results.map((p) => (
             <Card key={p.id} style={{ marginTop: 12 }}>
@@ -108,7 +114,7 @@ export default function PredictionScreen({ route, navigation }) {
           onPress={() => navigation.navigate('History')}
         />
         <Button
-          title="✍️ Nhập kết quả"
+          disabled={saving} title="✍️ Nhập kết quả"
           variant="outline"
           style={{ flex: 1 }}
           onPress={() => navigation.navigate('ResultInput', { gameId })}

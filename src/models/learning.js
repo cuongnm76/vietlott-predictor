@@ -11,7 +11,7 @@ export function emptyStats() {
 const ENSEMBLE_COMPONENTS = ['frequency', 'markov', 'bayesian', 'gap', 'random'];
 const DEFAULT_WEIGHTS = { frequency: 0.3, markov: 0.15, bayesian: 0.25, gap: 0.2, random: 0.1 };
 
-function ensure(stats, gameId, modelId) {
+export function ensure(stats, gameId, modelId) {
   if (!stats[gameId]) stats[gameId] = {};
   if (!stats[gameId][modelId]) {
     stats[gameId][modelId] = {
@@ -62,7 +62,7 @@ export function evaluatePrediction(gameId, prediction, actual) {
 }
 
 // Cập nhật thống kê 1 mô hình
-function applyEval(stat, date, hits, possible) {
+export function applyEval(stat, date, hits, possible) {
   stat.count += 1;
   stat.totalHits += hits;
   stat.totalPossible += possible;
@@ -218,11 +218,4 @@ export function recommendModel(stats, gameId) {
     }
   });
   return { model: best, hitRate: bestRate < 0 ? 0 : bestRate };
-}
-
-export function eligible(pred, gameId, actual, now = Date.now()) {
-  const created = Date.parse(pred.createdAt);
-  if (pred.result || pred.gameId !== gameId || !Number.isFinite(created) || created > now) return false;
-  const vietnamDay = ms => new Date(ms + 7*3600000).toISOString().slice(0,10);
-  return vietnamDay(created) <= actual.date && actual.date <= vietnamDay(now);
 }

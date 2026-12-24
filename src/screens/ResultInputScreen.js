@@ -1,4 +1,4 @@
-import { drawKey } from '../models/compare';
+import { drawKey, latestBatch } from '../models/compare';
 import { parseQuick } from '../data/parser';
 import React, { useState, useLayoutEffect } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Text, Platform, Alert } from 'react-native';
@@ -63,8 +63,9 @@ function Stepper({ value, onChange, min, max, theme }) {
 export default function ResultInputScreen({ route, navigation }) {
   const { gameId } = route.params;
   const game = GAMES[gameId];
-  const { theme, inputResult, searchResultOnline } = useApp();
+  const { theme, inputResult, searchResultOnline, predictions } = useApp();
 
+  const latest = latestBatch(gameId,predictions);
   const [date, setDate] = useState(new Date());
   const [showPicker, setShowPicker] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -126,7 +127,7 @@ export default function ResultInputScreen({ route, navigation }) {
     return { date: iso, id: 'manual', main: [...main].sort((a, b) => a - b), special };
   };
 
-  const onSave = async () => {
+  const onSave = async (replace = false) => {
     const actual = buildActual();
     if (!actual) return;
     if (lock.current || searching) return;
@@ -135,10 +136,17 @@ export default function ResultInputScreen({ route, navigation }) {
     try {
       const selected = [lookup?.found, ...(lookup?.extras || [])].filter(Boolean)
         .find(d => drawKey(d) === drawKey(actual));
-      const result = await inputResult(gameId,selected || actual);
+      const result = await inputResult(gameId,selected || actual,replace);
+      if (result.needsConfirmation) {
+        Alert.alert('Thay kết quả đã chấm?',
+          '6 bộ gần nhất đã ghép với kết quả ngày ' + formatDateVN(result.previous.date) +
+          '. Thay kết quả sẽ tính lại AI. Nếu đây là kỳ khác, hãy tạo lượt dự đoán mới.',
+          [{text:'Hủy',style:'cancel'},{text:'Thay kết quả',onPress:() => onSave(true)}]);
+        return;
+      }
       const { evaluatedCount, related, stats } = result;
       const steps = stats[gameId]?.adaptive?.learningSteps || 0;
-      setComparison({actual,evaluatedCount,related,steps});
+      setComparison({actual,evaluatedCount,related,steps,samples:stats[gameId]?.adaptive?.samples || 0});
       Alert.alert('Đã lưu kết quả', evaluatedCount
         ? 'Đã chấm ' + evaluatedCount + ' dự đoán và cập nhật trọng số Thích ứng (AI).'
         : related.length ? 'Chỉ đối chiếu. Không có dữ liệu mới để AI học.' : 'Chưa có dự đoán phù hợp cho kỳ này.');
@@ -355,9 +363,13 @@ export default function ResultInputScreen({ route, navigation }) {
         )}
       </Card>
 
-      <Button disabled={searching} loading={saving} title="💾 Lưu thủ công & so sánh" variant="success" onPress={onSave} />
+      <AppText muted size={13} style={{marginBottom:10}}>
+        {latest.length ? 'Chấm 6 bộ gần nhất • ' + formatDateTimeVN(latest[0].createdAt) :
+          'Hãy tạo một lượt dự đoán đủ 6 bộ cho giải này trước khi chấm.'}
+      </AppText>
+      <Button disabled={searching || !latest.length} loading={saving} title="💾 Lưu thủ công & so sánh" variant="success" onPress={() => onSave(false)} />
 
-      {comparison ? (
+      {comparison && comparison.related[0]?.batch === latest[0]?.batch ? (
         <Card style={{ marginTop: 16 }}>
           <SectionTitle>Kết quả ngày {formatDateVN(comparison.actual.date)}</SectionTitle>
           <View style={{ alignItems: 'center', marginBottom: 8 }}>
@@ -372,14 +384,9 @@ export default function ResultInputScreen({ route, navigation }) {
             So sánh dự đoán ({comparison.related.length})
           </AppText>
           {comparison.related.length > 0 && <AppText muted size={13}>
-            {comparison.evaluatedCount ? 'Đã cập nhật Thích ứng (AI) • Lượt học ' + comparison.steps : 'Chỉ đối chiếu • Không cập nhật AI'}
+            {comparison.evaluatedCount ? 'Đã cập nhật AI' : 'Đã chấm trước đó'} • AI học từ {comparison.samples} bộ đã chấm trong {comparison.steps} lượt của giải này.
           </AppText>}
-          {comparison.related.length === 0 ? (
-            <AppText muted size={13}>
-              Chỉ chấm dự đoán cùng giải chưa có kết quả, tạo trước hoặc trong ngày quay và chưa biết kết quả kỳ này.
-            </AppText>
-          ) : (
-            comparison.related.map((p) => (
+          {comparison.related.map((p) => (
               <View key={p.id} style={{ marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Pill label={p.modelName} color={game.color} />
@@ -393,7 +400,7 @@ export default function ResultInputScreen({ route, navigation }) {
                     </AppText>
                   )}
                 </View>
-                <AppText muted size={12}>{formatDateTimeVN(p.createdAt)}{p.preview ? ' • Đã biết kết quả hoặc tạo sau ngày quay, không học' : ''}</AppText>
+                <AppText muted size={12}>{formatDateTimeVN(p.createdAt)}</AppText>
                 <View style={{ marginTop: 6 }}>
                   <NumberRow
                     numbers={p.numbers}
@@ -409,8 +416,7 @@ export default function ResultInputScreen({ route, navigation }) {
                   />
                 </View>
               </View>
-            ))
-          )}
+            ))}
         </Card>
       ) : null}
     </ScrollView>

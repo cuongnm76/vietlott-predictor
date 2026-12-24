@@ -191,7 +191,7 @@ export default function SettingsScreen() {
         )}
         <View style={{ backgroundColor: theme.success + '18', borderRadius: 10, padding: 10, marginTop: 4 }}>
           <AppText size={12} color={theme.success}>
-            Trọng số Thích ứng thay đổi theo kết quả đã chấm. Với giải dạng số, tham số tự tinh chỉnh được ưu tiên hơn cài đặt thủ công.
+            Thích ứng học trọng số từ tất cả bộ số đã hiển thị và có kết quả tương ứng của từng giải. Các lượt mô phỏng và backtest không được dùng để học cá nhân.
           </AppText>
         </View>
         <Button
@@ -205,7 +205,7 @@ export default function SettingsScreen() {
       <SectionTitle>Thông tin ứng dụng</SectionTitle>
       <Card>
         <Row label="Tên" value="Vietlott Predictor" theme={theme} />
-        <Row label="Phiên bản" value="2.0.1" theme={theme} />
+        <Row label="Phiên bản" value="2.0.2" theme={theme} />
         <Row label="Nguồn dữ liệu" value="github.com/vietvudanh/vietlott-data" theme={theme} />
         <Row label="Lưu trữ" value="Cục bộ (offline)" theme={theme} />
         <Divider />

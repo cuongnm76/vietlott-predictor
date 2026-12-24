@@ -37,9 +37,9 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 18 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 22 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
-Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Từ 2.0.1, mỗi dự đoán lưu dấu hai kỳ gần nhất đã biết để loại khỏi học. Dự đoán cũ thiếu thông tin này. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
+Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
 ## Nâng cấp tại chỗ
 
@@ -47,6 +47,10 @@ Giữ applicationId com.vietlott.predictor và tăng versionCode từ 1 lên 2. 
 
 Thống kê cá nhân tiếp tục gồm kết quả v1, có thể chịu ảnh hưởng bởi cách chấm cũ. Bản ghi không hợp lệ được giữ trong bản sao gốc nhưng loại khỏi phân tích. Không dùng bản ký bằng khóa khác để cập nhật. Quy trình APK hiện tại kế thừa khóa debug mặc định của Expo từ v1, chỉ phù hợp sử dụng cá nhân.
 
-## Học sau khi lưu kết quả 2.0.1
+## Học cá nhân 2.0.2
 
-Mỗi lần lưu ghi đồng thời lịch sử kỳ, dự đoán và thống kê bằng AsyncStorage.multiSet. Dò lại theo ngày và bộ số trong dự đoán đã chấm. Với mỗi mô hình thành phần, lấy trung bình tỉ lệ khớp của các bộ trong cùng kỳ, sau đó tính trung bình qua các kỳ. Cộng 0,04 cho mỗi thành phần và chuẩn hóa tổng về 1. Trọng số mới là trung bình có trọng số giữa giá trị trước và mục tiêu này theo tốc độ học trong Cài đặt. Các thống kê cũ được dùng làm điểm khởi đầu. Lưu lại cùng kết quả chỉ xem lại khi còn lịch sử chấm. Các giải dạng số cần ít nhất 20 kỳ trước để tinh chỉnh thêm tham số. Max 3D chỉ cập nhật trọng số.
+Màn hình dự đoán lưu sáu dòng sau khi hiển thị. Mỗi giải dùng mã batch mới nhất. Nếu thiếu dòng hoặc trùng mô hình, yêu cầu tạo lượt mới. Dự đoán cũ có saved và batch được coi là đã hiển thị. Các cặp do phiên bản cũ ghép được giữ nguyên vì không thể suy ra kỳ đích từ ngày tạo. Người dùng cần kiểm tra ngày và kỳ, kể cả khi nhập hồi cứu.
+
+Khi mở ứng dụng hoặc đổi lịch sử, learnDisplayed tính lại điểm từng bộ từ số đã lưu và kết quả gắn với chính bộ đó. Khóa giải, batch và mô hình chống đếm lặp. Mỗi bộ có cùng trọng số trong tỉ lệ khớp của mô hình. Cộng 0,04 cho mỗi tỉ lệ của năm thành phần rồi chuẩn hóa thành trọng số mục tiêu. Với n lượt đã chấm, trọng số ban đầu còn đóng góp (1 − tốc độ học)^n, phần còn lại dùng mục tiêu toàn lịch sử. Biểu đồ giữ 200 điểm gần đây. Học cá nhân không chạy thử tham số, không đọc kết quả mô phỏng, điểm backtest hay thống kê tổng hợp cũ. Chức năng đặt lại loại các cặp cũ khỏi học nhưng giữ lịch sử.
+
+AsyncStorage đọc mảng cũ và chuyển sang từng trang 100 dòng khi ghi. Mọi trang và kết quả kỳ được ghi cùng một lệnh multiSet. Tránh cài lùi về 2.0.1 sau khi ghi vì bản đó chỉ đọc mảng.
