@@ -9,7 +9,7 @@
 1. Chọn **Cập nhật dữ liệu** ở Trang chủ khi có mạng. Dữ liệu lịch sử lấy từ [vietlott-data](https://github.com/vietvudanh/vietlott-data).
 2. Vào **Thống kê**, chọn giải và **Chạy backtest** để so sánh sáu mô hình. Cần ít nhất 51 kỳ hợp lệ. Có thể dừng giữa chừng mà không làm thay đổi thống kê cá nhân.
 3. Tạo dự đoán để lưu sáu bộ số. Đồng thuận là tỉ lệ phiếu trung bình của các số chính được chọn qua các lượt mô phỏng.
-4. Nhập hoặc tra kết quả theo ngày. Ứng dụng chỉ chấm các dự đoán chưa có kết quả, tạo trước ngày quay theo giờ Việt Nam. Hãy nhập kỳ cần đối chiếu trước vì dự đoán chưa gắn mã kỳ đích. Với Loto, tra cứu theo ngày chấm theo kỳ chính được trả về và lưu kèm kỳ còn lại nếu có.
+4. Tìm kiếm hoặc Điền chỉ điền biểu mẫu. Chọn đúng kỳ rồi bấm **Lưu thủ công & so sánh**. Các dự đoán chưa chấm cùng giải, tạo trước hoặc trong ngày quay theo giờ Việt Nam, được chấm cùng lúc. Dự đoán chưa gắn mã kỳ đích. Đối chiếu kỳ đã biết khi tạo dự đoán hoặc kỳ trước ngày tạo chỉ để xem. Lưu lại cùng kết quả không học lặp.
 5. Trong **Cài đặt**, có thể đổi giao diện, số lượt mô phỏng, tham số hoặc đặt lại dữ liệu học.
 
 Cài APK đè lên bản cũ và chọn **Cập nhật**. Không gỡ ứng dụng hoặc xóa dữ liệu. Lần đầu mở, ứng dụng sao chép dữ liệu v1 (gồm thống kê, trọng số, tham số học, lịch sử, cài đặt và kết quả) vào vùng v2 và giữ nguyên bản gốc. Các mục v2 đã có được ưu tiên. Nếu Android báo chữ ký khác, dừng cài đặt và giữ bản cũ. Backtest luôn chạy độc lập với thống kê đã chuyển.

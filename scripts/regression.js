@@ -47,7 +47,7 @@ test('Max 3D keeps zeros and counts a match once', () => {
 test('Vietnam date boundary and repeat scoring', () => {
   const p = { gameId: 'mega645', createdAt: '2024-02-28T16:59:59Z' };
   assert.ok(eligible(p, p.gameId, { date }));
-  assert.ok(!eligible({ ...p, createdAt: '2024-02-28T17:00:00Z' }, p.gameId, { date }));
+  assert.ok(eligible({ ...p, createdAt: '2024-02-28T17:00:00Z' }, p.gameId, { date }));
   assert.ok(!eligible({ ...p, result: {} }, p.gameId, { date }));
   assert.deepEqual(recordResult({}, p.gameId, [], mega({})).stats, {});
 });
@@ -131,4 +131,47 @@ test('resume after write interruption without overwriting newer data or reversin
   await write(STORAGE_KEYS.modelStats, '{}');
   await migrateStorage(store);
   assert.equal(await store.getItem(STORAGE_KEYS.modelStats), '{}');
+});
+
+const { compareResult, drawKey } = loadModule(SRC + '/models/compare');
+const batch = (offset = 0) => MODEL_IDS.map((model,i) => ({
+  id: String(i + offset), gameId:'mega645', model,
+  createdAt:'2024-02-29T02:00:00Z', numbers:model === 'frequency' ? result : [7,8,9,10,11,12],
+}));
+const compare = (predictions, stats = {}) => compareResult('mega645',mega({}),predictions,stats,[],{});
+test('same-day save shows every batch, learns once and survives reload',()=>{
+  const other = {...batch()[0],gameId:'power655',id:'other'};
+  const first = compare([...batch(),...batch(6),other]);
+  assert.equal(first.evaluatedCount,12);
+  assert.equal(first.related.length,12);
+  assert.equal(first.predictions.at(-1).result,undefined);
+  const ai = first.stats.mega645.adaptive;
+  assert.equal(ai.learningSteps,1);
+  assert.equal(ai.drawRates.frequency.count,1);
+  assert.equal(ai.drawRates.frequency.sum,1);
+  assert.ok(ai.adaptiveWeights.frequency > 0.3);
+  const saved = JSON.parse(JSON.stringify(first));
+  const again = compare(saved.predictions,saved.stats);
+  assert.equal(again.evaluatedCount,0);
+  assert.deepEqual(again.related,first.related);
+  assert.deepEqual(again.stats,first.stats);
+});
+test('retrospective comparisons never train or consume pending predictions',()=>{
+  const p = batch();
+  p[0].knownDraws = [drawKey(mega({}))];
+  p[1].createdAt = '2024-02-29T17:00:00Z';
+  const r = compare(p.slice(0,2));
+  assert.equal(r.related.length,2);
+  assert.ok(r.related.every(x=>x.preview));
+  assert.deepEqual(r.stats,{});
+  assert.ok(r.predictions.every(x=>!x.result));
+});
+test('a new draw updates learned weights after the first save',()=>{
+  const first = compare(batch());
+  const next = compareResult('mega645',mega({date:'2024-03-01',result:[7,8,9,10,11,12]}),
+    [...batch(10),...first.predictions],first.stats,[],{});
+  assert.equal(next.evaluatedCount,6);
+  assert.equal(next.stats.mega645.adaptive.learningSteps,2);
+  assert.ok(next.stats.mega645.adaptive.adaptiveWeights.frequency <
+    first.stats.mega645.adaptive.adaptiveWeights.frequency);
 });

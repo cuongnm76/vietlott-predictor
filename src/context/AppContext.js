@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { migrateStorage } from '../storage/migrate';
 import { mergeDraws, normalizeDraw } from '../data/parser';
-import { eligible } from '../models/learning';
+import { compareResult, drawKey } from '../models/compare';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { Appearance, Alert } from 'react-native';
 import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, MODEL_IDS, SIM_RANGE } from '../constants';
@@ -9,7 +9,7 @@ import { getTheme } from '../theme';
 import { getJSON, setJSON, getString } from '../storage/storage';
 import { updateAllGames, getDraws, getLastUpdate, findResultByDate } from '../data/dataService';
 import { predict, predictSimulated } from '../models/predict';
-import { recordResult, emptyStats } from '../models/learning';
+import { emptyStats } from '../models/learning';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -133,6 +133,7 @@ export function AppProvider({ children }) {
       const stat = modelStats[gameId]?.[model] || {};
       const pred = predict(gameId, draws, model, paramsFor(gameId, model), stat);
       pred.id = newId();
+      pred.knownDraws = draws.slice(-2).map(drawKey);
       return pred;
     },
     [drawsByGame, settings, modelStats, paramsFor]
@@ -148,6 +149,7 @@ export function AppProvider({ children }) {
         const stat = modelStats[gameId]?.[model] || {};
         const pred = predictSimulated(gameId, draws, model, paramsFor(gameId, model), stat, n);
         pred.id = newId();
+        pred.knownDraws = draws.slice(-2).map(drawKey);
         pred.batch = batch;
         return pred;
       });
@@ -194,68 +196,21 @@ export function AppProvider({ children }) {
       actualDraw = normalizeDraw(GAMES[gameId],actualDraw);
       if (!actualDraw) throw new Error('Kết quả không hợp lệ');
       const draws = mergeDraws(gameId,[...await getDraws(gameId),...extras,actualDraw]);
-      const nextDraws = { ...drawsByGame, [gameId]: draws };
-      setDrawsByGame(nextDraws);
-      await setJSON(STORAGE_KEYS.draws(gameId), draws);
-
-      // 2) đánh giá các dự đoán đã lưu của giải này chưa có kết quả
-      const targets = predictions.filter(
-        (p) => eligible(p,gameId,actualDraw)
-      );
-      const history = draws.filter((d) => d.date < actualDraw.date);
-      const lr = settings.params.adaptive?.learningRate ?? 0.3;
-      const statsCopy = JSON.parse(JSON.stringify(modelStats));
-      const { stats, evaluated } = recordResult(
-        statsCopy,
-        gameId,
-        targets,
-        actualDraw,
-        history,
-        settings.params,
-        lr
-      );
-      setModelStats(stats);
-      await setJSON(STORAGE_KEYS.modelStats, stats);
-
-      // 3) gắn kết quả vào từng dự đoán
-      const evalMap = {};
-      evaluated.forEach((e) => (evalMap[e.id] = e));
-      const nextPreds = predictions.map((p) =>
-        evalMap[p.id]
-          ? {
-              ...p,
-              result: {
-                date: actualDraw.date,
-                numbers: actualDraw.main || actualDraw.special,
-                special: actualDraw.special,
-                all: actualDraw.all || null, // toàn bộ số 3 chữ số (Max 3D) để tô trúng
-                hits: evalMap[p.id].hits,
-                possible: evalMap[p.id].possible,
-              },
-            }
-          : p
-      );
-      setPredictions(nextPreds);
-      await setJSON(STORAGE_KEYS.predictions, nextPreds);
-
-      return { evaluatedCount: evaluated.length, related: nextPreds.filter(p => evalMap[p.id]) };
+      const result = compareResult(gameId,actualDraw,predictions,modelStats,draws,settings.params);
+      await AsyncStorage.multiSet([
+        [STORAGE_KEYS.draws(gameId), JSON.stringify(draws)],
+        [STORAGE_KEYS.predictions, JSON.stringify(result.predictions)],
+        [STORAGE_KEYS.modelStats, JSON.stringify(result.stats)],
+      ]);
+      setDrawsByGame(prev => ({...prev,[gameId]:draws}));
+      setModelStats(result.stats);
+      setPredictions(result.predictions);
+      return result;
     },
-    [drawsByGame, predictions, modelStats, settings]
+    [predictions, modelStats, settings]
   );
 
-  // Tự tìm kết quả thực tế trên mạng theo ngày.
-  // Trả về { found, nearest, exactMatch, total, latestDate, earliestDate }.
-  const searchResultOnline = useCallback(
-    async (gameId, dateISO) => {
-      const info = await findResultByDate(gameId, dateISO);
-      // làm mới cache draws trong bộ nhớ
-      const draws = await getDraws(gameId);
-      setDrawsByGame((prev) => ({ ...prev, [gameId]: draws }));
-      setLastUpdate(await getLastUpdate());
-      return info; // { found, source, latestDate }
-    },
-    []
-  );
+  const searchResultOnline = findResultByDate;
 
   const value = {
     ready,

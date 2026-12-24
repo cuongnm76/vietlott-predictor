@@ -205,7 +205,7 @@ export default function SettingsScreen() {
       <SectionTitle>Thông tin ứng dụng</SectionTitle>
       <Card>
         <Row label="Tên" value="Vietlott Predictor" theme={theme} />
-        <Row label="Phiên bản" value="2.0.0" theme={theme} />
+        <Row label="Phiên bản" value="2.0.1" theme={theme} />
         <Row label="Nguồn dữ liệu" value="github.com/vietvudanh/vietlott-data" theme={theme} />
         <Row label="Lưu trữ" value="Cục bộ (offline)" theme={theme} />
         <Divider />

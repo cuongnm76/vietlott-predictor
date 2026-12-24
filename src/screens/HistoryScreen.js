@@ -77,6 +77,7 @@ export default function HistoryScreen() {
                   special={p.special}
                   digit3={p.gameType === 'digit3'}
                   size={36}
+                  specialHits={p.result?.special}
                   hits={p.result ? (p.gameType === 'digit3' ? (p.result.all || p.result.special) : p.result.numbers) : null}
                 />
 

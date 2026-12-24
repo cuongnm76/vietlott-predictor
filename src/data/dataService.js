@@ -61,10 +61,6 @@ export async function fetchResultByDate(gameId, dateISO) {
   const url = `${DATA_BASE_URL}/${game.file}`;
   const text = await fetchText(url);
   const draws = parseGameData(gameId, text);
-  if (draws.length > 0) {
-    await setJSON(STORAGE_KEYS.draws(gameId), mergeDraws(gameId,[...await getDraws(gameId),...draws]));
-    await setString(STORAGE_KEYS.lastUpdate, new Date().toISOString());
-  }
   const target = new Date(dateISO + 'T00:00:00').getTime();
   let found = null;
   let nearest = null;
@@ -83,6 +79,7 @@ export async function fetchResultByDate(gameId, dateISO) {
   }
   return {
     found,
+    extras: draws.filter(d => d.date === dateISO && d !== found),
     nearest,
     exactMatch: !!found,
     total: draws.length,
@@ -104,8 +101,6 @@ export async function findResultByDate(gameId, dateISO) {
       const found = normalizeDraw(GAMES[gameId],mc.found);
       if (found && found.date === dateISO && (!found.all || found.all.length === 20)) {
         const extras = mergeDraws(gameId,mc.extras || []).filter(d => d.date === dateISO);
-        await setJSON(STORAGE_KEYS.draws(gameId), mergeDraws(gameId,[...await getDraws(gameId),...extras,found]));
-        await setString(STORAGE_KEYS.lastUpdate, new Date().toISOString());
         return { found, extras, source: 'minhchinh.com', latestDate };
       }
     }
@@ -117,11 +112,7 @@ export async function findResultByDate(gameId, dateISO) {
     const gh = await fetchResultByDate(gameId, dateISO);
     if (!latestDate) latestDate = gh.latestDate || null;
     if (gh.found) {
-      // lấy các kỳ khác cùng ngày (Lotto 5/35: kỳ 13h) từ dữ liệu đã lưu
-      const draws = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
-
-      const extras = draws.filter((d) => d.date === dateISO && d.id !== gh.found.id);
-      return { found: gh.found, extras, source: 'vietlott-data', latestDate };
+      return { found: gh.found, extras: gh.extras, source: 'vietlott-data', latestDate };
     }
     return { found: null, extras: [], source: null, latestDate, note };
   } catch (e) {

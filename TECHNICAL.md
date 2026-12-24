@@ -37,12 +37,16 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 13 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 18 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
-Nguồn HTML có thể đổi cấu trúc. Ứng dụng chưa biết chính xác giờ quay của mọi bản ghi, nên bỏ qua chấm trực tiếp dự đoán tạo cùng ngày. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
+Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Từ 2.0.1, mỗi dự đoán lưu dấu hai kỳ gần nhất đã biết để loại khỏi học. Dự đoán cũ thiếu thông tin này. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
 ## Nâng cấp tại chỗ
 
 Giữ applicationId com.vietlott.predictor và tăng versionCode từ 1 lên 2. Trước khi nạp trạng thái, migrateStorage sao chép từng khóa vp: sang vp:v2: và xác minh nội dung. Khóa v2 đã có được giữ lại. Chỉ ghi vp:v2:migrated khi hoàn tất. Nếu gián đoạn, khởi động lại để tiếp tục. Dữ liệu gốc vẫn còn trên máy. Giới hạn dung lượng SQLite của AsyncStorage được tăng lên 64 MiB. Bản sao nội bộ sẽ mất nếu gỡ ứng dụng hoặc xóa dữ liệu Android.
 
 Thống kê cá nhân tiếp tục gồm kết quả v1, có thể chịu ảnh hưởng bởi cách chấm cũ. Bản ghi không hợp lệ được giữ trong bản sao gốc nhưng loại khỏi phân tích. Không dùng bản ký bằng khóa khác để cập nhật. Quy trình APK hiện tại kế thừa khóa debug mặc định của Expo từ v1, chỉ phù hợp sử dụng cá nhân.
+
+## Học sau khi lưu kết quả 2.0.1
+
+Mỗi lần lưu ghi đồng thời lịch sử kỳ, dự đoán và thống kê bằng AsyncStorage.multiSet. Dò lại theo ngày và bộ số trong dự đoán đã chấm. Với mỗi mô hình thành phần, lấy trung bình tỉ lệ khớp của các bộ trong cùng kỳ, sau đó tính trung bình qua các kỳ. Cộng 0,04 cho mỗi thành phần và chuẩn hóa tổng về 1. Trọng số mới là trung bình có trọng số giữa giá trị trước và mục tiêu này theo tốc độ học trong Cài đặt. Các thống kê cũ được dùng làm điểm khởi đầu. Lưu lại cùng kết quả chỉ xem lại khi còn lịch sử chấm. Các giải dạng số cần ít nhất 20 kỳ trước để tinh chỉnh thêm tham số. Max 3D chỉ cập nhật trọng số.
