@@ -1,6 +1,6 @@
-import { GAMES, MODEL_IDS, SIM_RANGE } from '../constants';
+import { GAMES, MODEL_IDS, RESULT_IDS, SIM_RANGE } from '../constants';
 import { mergeDraws } from '../data/parser';
-import { predictSimulated } from './predict';
+import { predictBatch } from './predict';
 import { emptyStats, recordResult } from './learning';
 
 export function seeded(seed) {
@@ -39,10 +39,9 @@ export function startBacktest(
   return function step() {
     if (index >= draws.length) throw new Error('Đã hoàn thành');
     const history = draws.slice(0, index);
-    const predictions = MODEL_IDS.map((model, i) => {
-      const stat = stats[gameId]?.[model];
-      return predictSimulated(gameId, history, model, stat?.params, stat, sims, rng[i]);
-    });
+    const state = stats[gameId] || {};
+    const params = Object.fromEntries(MODEL_IDS.map((m) => [m, state[m]?.params]));
+    const predictions = predictBatch(gameId, history, params, state, sims, rng);
     const actual = draws[index++];
     recordResult(stats, gameId, predictions, actual, history);
     expected +=
@@ -50,7 +49,7 @@ export function startBacktest(
         ? (game.sets * new Set(actual.all).size) / 1000
         : game.mainCount ** 2 / game.mainMax + (game.special ? 1 / game.special.max : 0);
     const count = index - first;
-    const rows = MODEL_IDS.map((model) => {
+    const rows = RESULT_IDS.map((model) => {
       const hits = stats[gameId][model].totalHits;
       return { model, hits, mean: hits / count, delta: (hits - stats[gameId].random.totalHits) / count };
     });

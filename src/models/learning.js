@@ -1,6 +1,6 @@
 // AI tự học: so khớp dự đoán với kết quả thực tế, cập nhật thống kê và
 // tự điều chỉnh trọng số + THAM SỐ của các mô hình để tăng độ chính xác.
-import { GAMES, DEFAULT_PARAMS } from '../constants';
+import { GAMES, RESULT_IDS, DEFAULT_PARAMS } from '../constants';
 import { evalMainHits } from './predict';
 
 export function emptyStats() {
@@ -197,7 +197,7 @@ export function recordResult(stats, gameId, predictions, actual, history = [], b
 export function summarizeStats(stats, gameId) {
   const out = {};
   const g = stats[gameId] || {};
-  ['random', 'frequency', 'markov', 'bayesian', 'gap', 'adaptive'].forEach((m) => {
+  RESULT_IDS.forEach((m) => {
     const s = g[m];
     out[m] = s
       ? { hitRate: s.hitRate, count: s.count, bestHits: s.bestHits, totalHits: s.totalHits }

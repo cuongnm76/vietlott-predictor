@@ -200,3 +200,51 @@ test('legacy arrays and paged storage round-trip without losing older pairs',asy
   store.entries.delete(STORAGE_KEYS.predictions+':part:1');
   await assert.rejects(readPredictions(store),/Thiếu/);
 });
+
+const { predictBatch } = loadModule(SRC + '/models/predict');
+const { summarizeStats } = loadModule(SRC + '/models/learning');
+const fixedStreams = () => MODEL_IDS.map(() => () => 0);
+test('all simulations and final sets count once, with independent special votes',()=>{
+  const rows = predictBatch('loto535',[],{}, {},100,fixedStreams());
+  const aggregate=rows[6];
+  assert.equal(aggregate.modelName,'Tổng hợp dự đoán');
+  assert.deepEqual(aggregate.numbers,[1,2,3,4,5]);
+  assert.deepEqual(aggregate.counts,Array(5).fill(606));
+  assert.deepEqual(aggregate.special,[1]);
+  assert.deepEqual(aggregate.specialCounts,[606]);
+  assert.equal(aggregate.consensus,1);
+  assert.equal(rows.some(row=>'votes' in row),false);
+});
+test('3D counts triples, preserves leading zeros, and isolates each request',()=>{
+  for (const game of ['max3d','max3dpro']) {
+    const a=predictBatch(game,[],{}, {},3,fixedStreams())[6];
+    assert.deepEqual(a.numbers,['000','001']);
+    assert.deepEqual(a.counts,[24,24]);
+  }
+});
+test('all games rank the exact six simulation streams without rerunning them',()=>{
+  for (const g of Object.values(GAMES)) {
+    const rows=predictBatch(g.id,[],{}, {},1,MODEL_IDS.map((_,i)=>seeded(i+42)));
+    const counts={};
+    // With one round each, the six displayed sets duplicate the six samples.
+    rows.slice(0,6).forEach(p=>p.numbers.forEach(x=>counts[x]=(counts[x]||0)+2));
+    const expected=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a-b)
+      .slice(0,g.mainCount||g.sets).sort((a,b)=>a-b);
+    assert.deepEqual(rows[6].numbers.map(String),expected);
+    assert.deepEqual(rows[6].counts,expected.map(x=>counts[x]));
+  }
+});
+test('score seven displayed rows only, keep legacy six and never train on raw votes',()=>{
+  const saved=predictBatch('mega645',[],{}, {},10,fixedStreams()).map((p,i)=>({
+    ...p,id:'new'+i,batch:5000,batchSize:7,saved:true,displayed:true
+  }));
+  const old=compare(batch()).predictions;
+  const out=compare([...saved,...old]);
+  assert.equal(out.evaluatedCount,7);
+  assert.equal(out.related[6].result.hits,6);
+  assert.equal(out.stats.mega645.adaptive.samples,13);
+  assert.equal(summarizeStats(out.stats,'mega645').aggregate.hitRate,1);
+  assert.equal(compare(out.predictions).evaluatedCount,0);
+  assert.throws(()=>compare([...saved.slice(0,6),...old]));
+  assert.equal(compare(old).related.length,6);
+});

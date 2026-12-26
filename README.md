@@ -7,9 +7,9 @@
 ## Dùng ứng dụng
 
 1. Chọn **Cập nhật dữ liệu** ở Trang chủ khi có mạng. Dữ liệu lịch sử lấy từ [vietlott-data](https://github.com/vietvudanh/vietlott-data).
-2. Vào **Thống kê**, chọn giải và **Chạy backtest** để so sánh sáu mô hình. Cần ít nhất 51 kỳ hợp lệ. Có thể dừng giữa chừng mà không làm thay đổi thống kê cá nhân.
-3. Tạo dự đoán để lưu sáu bộ số. Đồng thuận là tỉ lệ phiếu trung bình của các số chính được chọn qua các lượt mô phỏng.
-4. Tìm kiếm hoặc Điền chỉ điền biểu mẫu. Kiểm tra đúng kỳ rồi bấm **Lưu thủ công & so sánh**. Chỉ 6 bộ hiển thị gần nhất của giải đang chọn được chấm. Khi thay kết quả đã chấm, ứng dụng hỏi xác nhận. AI tính lại trọng số từ toàn bộ các bộ đã hiển thị có kết quả tương ứng của giải đó. Dữ liệu mô phỏng và backtest không tham gia học cá nhân.
+2. Vào **Thống kê**, chọn giải và **Chạy backtest** để so sánh bảy phương pháp. Cần ít nhất 51 kỳ hợp lệ. Có thể dừng giữa chừng mà không làm thay đổi thống kê cá nhân.
+3. Tạo dự đoán để lưu 7 bộ số. **Tổng hợp dự đoán** chọn các số xuất hiện nhiều nhất trong tất cả lượt mô phỏng của 6 phương pháp và 6 bộ cuối cùng. Đồng thuận là tỉ lệ phiếu trung bình của các số chính được chọn qua các lượt mô phỏng.
+4. Tìm kiếm hoặc Điền chỉ điền biểu mẫu. Kiểm tra đúng kỳ rồi bấm **Lưu thủ công & so sánh**. Chỉ các bộ hiển thị của lượt gần nhất (7 bộ mới hoặc 6 bộ cũ) của giải đang chọn được chấm. Khi thay kết quả đã chấm, ứng dụng hỏi xác nhận. AI tính lại trọng số từ toàn bộ các bộ đã hiển thị có kết quả tương ứng của giải đó. Dữ liệu mô phỏng và backtest không tham gia học cá nhân.
 5. Trong **Cài đặt**, có thể đổi giao diện, số lượt mô phỏng, tham số hoặc đặt lại dữ liệu học.
 
 Cài APK đè lên bản cũ và chọn **Cập nhật**. Không gỡ ứng dụng hoặc xóa dữ liệu. Lần đầu mở, ứng dụng sao chép dữ liệu v1 (gồm thống kê, trọng số, tham số học, lịch sử, cài đặt và kết quả) vào vùng v2 và giữ nguyên bản gốc. Các mục v2 đã có được ưu tiên. Nếu Android báo chữ ký khác, dừng cài đặt và giữ bản cũ. Backtest luôn chạy độc lập với thống kê đã chuyển.

@@ -81,7 +81,14 @@ export const GAME_LIST = Object.values(GAMES);
 
 export const MODEL_IDS = ['random', 'frequency', 'markov', 'bayesian', 'gap', 'adaptive'];
 
+export const RESULT_IDS = [...MODEL_IDS, 'aggregate'];
+
 export const MODEL_META = {
+  aggregate: {
+    id: 'aggregate',
+    name: 'Tổng hợp dự đoán',
+    desc: 'Chọn các số xuất hiện nhiều nhất trong các lượt mô phỏng và 6 bộ cuối cùng.',
+  },
   random: {
     id: 'random',
     name: 'Ngẫu nhiên',

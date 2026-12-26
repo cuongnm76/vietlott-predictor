@@ -5,11 +5,11 @@ import { mergeDraws, normalizeDraw } from '../data/parser';
 import { compareResult, learnDisplayed } from '../models/compare';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { Appearance, Alert } from 'react-native';
-import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, MODEL_IDS, SIM_RANGE } from '../constants';
+import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, SIM_RANGE } from '../constants';
 import { getTheme } from '../theme';
 import { getJSON, setJSON, getString } from '../storage/storage';
 import { updateAllGames, getDraws, getLastUpdate, findResultByDate } from '../data/dataService';
-import { predictSimulated } from '../models/predict';
+import { predictBatch } from '../models/predict';
 
 
 const AppContext = createContext(null);
@@ -119,19 +119,14 @@ export function AppProvider({ children }) {
     return results;
   }, []);
 
-  // Tạo dự đoán cho TẤT CẢ 6 mô hình cùng lúc, mỗi mô hình mô phỏng n lần
+  // Tạo dự đoán cho TẤT CẢ 6 mô hình và bộ tổng hợp từ cùng các lượt mô phỏng
   const makeAllPredictions = useCallback(
     (gameId) => {
       const draws = drawsByGame[gameId] || [];
       const batch = Date.now();
       const n = settings.simulations || SIM_RANGE.default;
-      return MODEL_IDS.map((model) => {
-        const stat = modelStats[gameId]?.[model] || {};
-        const pred = predictSimulated(gameId, draws, model, settings.params[model], stat, n);
-        pred.id = newId();
-        pred.batch = batch;
-        return pred;
-      });
+      const rows = predictBatch(gameId,draws,settings.params,modelStats[gameId],n);
+      return rows.map(pred => ({...pred,id:newId(),batch,batchSize:rows.length}));
     },
     [drawsByGame, modelStats, settings]
   );

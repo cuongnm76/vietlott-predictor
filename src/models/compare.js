@@ -1,4 +1,4 @@
-import { GAMES, MODEL_IDS } from '../constants';
+import { GAMES, MODEL_IDS, RESULT_IDS } from '../constants';
 import { evaluatePrediction, ensure, applyEval } from './learning';
 import { DEFAULT_ADAPTIVE_WEIGHTS } from './predict';
 
@@ -17,7 +17,7 @@ function displayed(p) {
     p.saved === true &&
     p.displayed !== false &&
     Number.isFinite(p.batch) &&
-    MODEL_IDS.includes(p.model) &&
+    RESULT_IDS.includes(p.model) &&
     Array.isArray(p.numbers)
   );
 }
@@ -27,7 +27,10 @@ export function latestBatch(gameId, predictions) {
   if (!rows.length) return [];
   const latest = rows.reduce((id, p) => Math.max(id, p.batch), -Infinity);
   const group = rows.filter((p) => p.batch === latest);
-  if (group.length !== MODEL_IDS.length || new Set(group.map((p) => p.model)).size !== MODEL_IDS.length)
+  const expected = group.some((p) => p.batchSize === RESULT_IDS.length || p.model === 'aggregate')
+    ? RESULT_IDS
+    : MODEL_IDS;
+  if (group.length !== expected.length || !expected.every((m) => group.some((p) => p.model === m)))
     return [];
   return group;
 }
@@ -62,7 +65,7 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
   for (const [gameId, models] of Object.entries(stats)) {
     const ai = ensure(stats, gameId, 'adaptive');
     ai.learningSteps = batches[gameId].size;
-    ai.samples = MODEL_IDS.reduce((sum, k) => sum + (models[k]?.count || 0), 0);
+    ai.samples = RESULT_IDS.reduce((sum, k) => sum + (models[k]?.count || 0), 0);
     const lr = Math.max(0, Math.min(1, learningRate));
     const influence = 1 - Math.pow(1 - lr, ai.learningSteps);
     const keys = Object.keys(DEFAULT_ADAPTIVE_WEIGHTS);
@@ -77,7 +80,7 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
 
 export function compareResult(gameId, actual, predictions, learningRate = 0.3, replace = false) {
   const group = latestBatch(gameId, predictions);
-  if (!group.length) throw new Error('Cần tạo một lượt dự đoán đủ 6 bộ cho giải này.');
+  if (!group.length) throw new Error('Cần tạo một lượt dự đoán đầy đủ cho giải này.');
   const key = drawKey(actual);
   const prior = group.filter((p) => p.result);
   const matches = prior.every((p) => actualFor(p) && drawKey(actualFor(p)) === key);

@@ -2,7 +2,7 @@ import BacktestCard from '../components/BacktestCard';
 import React, { useState, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity, Text } from 'react-native';
 import { useApp } from '../context/AppContext';
-import { GAMES, GAME_LIST, MODEL_META, MODEL_IDS } from '../constants';
+import { GAMES, GAME_LIST, MODEL_META, RESULT_IDS } from '../constants';
 import { Card, AppText, Pill, SectionTitle, EmptyState } from '../components/ui';
 import { BarChart, LineChart, FrequencyHeatmap } from '../components/Charts';
 import { summarizeStats, recommendModel } from '../models/learning';
@@ -11,6 +11,7 @@ import { pct } from '../utils';
 
 const MODEL_COLORS = {
   random: '#94A3B8',
+  aggregate: "#9333EA",
   frequency: '#2563EB',
   markov: '#D97706',
   bayesian: '#0EA5E9',
@@ -27,7 +28,7 @@ export default function StatisticsScreen() {
   const rec = useMemo(() => recommendModel(modelStats, gameId), [modelStats, gameId]);
   const draws = useMemo(() => drawsByGame[gameId] || [], [drawsByGame,gameId]);
 
-  const perfData = MODEL_IDS.map((m) => ({
+  const perfData = RESULT_IDS.map((m) => ({
     label: MODEL_META[m].name.split(' ')[0],
     value: Math.round(summary[m].hitRate * 100),
     color: MODEL_COLORS[m],
@@ -45,7 +46,7 @@ export default function StatisticsScreen() {
     return frequencyTable(draws.map((d) => d.main || []), game.mainMin, game.mainMax);
   }, [draws, game]);
 
-  const totalEval = MODEL_IDS.reduce((s, m) => s + summary[m].count, 0);
+  const totalEval = RESULT_IDS.reduce((s, m) => s + summary[m].count, 0);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -116,7 +117,7 @@ export default function StatisticsScreen() {
 
         <SectionTitle>So sánh & khuyến nghị</SectionTitle>
         <Card>
-          {MODEL_IDS.map((m) => (
+          {RESULT_IDS.map((m) => (
             <View
               key={m}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}

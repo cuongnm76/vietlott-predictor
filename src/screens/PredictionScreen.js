@@ -71,11 +71,11 @@ export default function PredictionScreen({ route, navigation }) {
       {results ? (
         <>
           <AppText muted size={11} style={{ textAlign: 'center', marginTop: 14, marginBottom: 4 }}>
-            {saving ? 'Đang lưu 6 bộ số…' : '✓ Đã lưu 6 bộ số. Lần nhập kết quả tới sẽ chấm đúng 6 bộ này.'}
+            {saving ? 'Đang lưu 7 bộ số…' : '✓ Đã lưu 7 bộ số. Lần nhập kết quả tới sẽ chấm đúng 7 bộ này.'}
           </AppText>
           {results.map((p) => (
-            <Card key={p.id} style={{ marginTop: 12 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Card key={p.id} style={{ marginTop: 12, ...(p.sourceSets ? { borderLeftWidth: 4, borderLeftColor: game.color } : {}) }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <Pill label={p.modelName} color={game.color} />
                 <AppText weight="700" color={game.color}>Đồng thuận {pct(p.consensus)}</AppText>
               </View>
@@ -92,6 +92,15 @@ export default function PredictionScreen({ route, navigation }) {
                   🟧 {game.special.label}
                 </AppText>
               ) : null}
+              {p.sourceSets ? (
+                <View style={{marginTop: 10}}>
+                  <AppText muted size={12}>Số lần xuất hiện trong {p.sourceSets} bộ, gồm {p.sourceSets - 6} bộ mô phỏng và 6 bộ cuối.</AppText>
+                  <AppText weight="700" size={13} style={{marginTop:6}}>
+                    {p.numbers.map((x,i) => String(x).padStart(2,'0') + ' × ' + p.counts[i]).join('   ·   ')}
+                  </AppText>
+                  {p.special.length > 0 && <AppText size={13}>Đặc biệt {p.special[0]} × {p.specialCounts[0]}</AppText>}
+                </View>
+              ) : null}
               {p.sims ? (
                 <AppText muted size={11} style={{ textAlign: 'center', marginTop: 8 }}>
                   🔁 {p.sims} lần mô phỏng • không biểu thị xác suất trúng
@@ -102,7 +111,7 @@ export default function PredictionScreen({ route, navigation }) {
         </>
       ) : (
         <AppText muted size={12} style={{ marginTop: 14, textAlign: 'center' }}>
-          Bấm nút trên: mỗi mô hình sẽ mô phỏng rồi đưa ra bộ số riêng. Tất cả tự động lưu vào Lịch sử.
+          Tạo 6 bộ theo từng mô hình và 1 bộ Tổng hợp dự đoán. Cả 7 bộ được lưu vào Lịch sử.
         </AppText>
       )}
 

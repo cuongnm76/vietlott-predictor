@@ -1,6 +1,6 @@
 // Bộ điều phối dự đoán cho 6 mô hình, hỗ trợ cả giải dạng số và dạng 3 chữ số.
 // (predict + evalMainHits)
-import { GAMES, MODEL_META, DEFAULT_PARAMS } from '../constants';
+import { GAMES, MODEL_IDS, MODEL_META, DEFAULT_PARAMS } from '../constants';
 import {
   randomScores,
   frequencyScores,
@@ -128,14 +128,15 @@ function select(pool, count, model, params, weights, rounds, rng) {
     .sort((a, b) => b.score - a.score || b.tie - a.tie);
   const top = ranked.slice(0, count);
   return {
+    votes,
     values: top.map((item) => item.x).sort((a, b) => a - b),
     consensus: rounds ? top.reduce((sum, item) => sum + item.score, 0) / (count * rounds) : null,
   };
 }
 
-function generate(gameId, draws, model, params, stat, rounds, rng) {
+function generate(gameId, draws, model, params, stat, rounds, rng, tally) {
   const game = GAMES[gameId];
-  if (!game || !MODEL_META[model]) throw new Error('Giải hoặc mô hình không hợp lệ');
+  if (!game || !MODEL_IDS.includes(model)) throw new Error('Giải hoặc mô hình không hợp lệ');
   const digit = game.type === 'digit3';
   const pick = (pool, count) =>
     select(
@@ -152,6 +153,10 @@ function generate(gameId, draws, model, params, stat, rounds, rng) {
     : pick({ sets: draws.map((d) => d.main), min: game.mainMin, max: game.mainMax }, game.mainCount);
   const extra =
     game.special && pick({ ...game.special, sets: draws.map((d) => d.special) }, game.special.count);
+  if (tally) {
+    addVotes(tally.main, main);
+    if (extra) addVotes(tally.special, extra);
+  }
   return {
     gameId,
     gameType: game.type,
@@ -180,4 +185,56 @@ export function predictSimulated(gameId, draws, model, params, stat = {}, n = 10
     Math.max(1, Math.min(SIM_MAX, Math.round(n) || 100)),
     rng,
   );
+}
+
+// Each simulation and each displayed base set contributes one vote per selected value.
+function addVotes(pool, selection) {
+  for (const [value, count] of Object.entries(selection.votes)) {
+    pool[value] = (pool[value] || 0) + count;
+  }
+  for (const value of selection.values) pool[value] = (pool[value] || 0) + 1;
+}
+
+function mostFrequent(pool, count) {
+  return Object.keys(pool)
+    .map(Number)
+    .sort((a, b) => pool[b] - pool[a] || a - b)
+    .slice(0, count)
+    .sort((a, b) => a - b);
+}
+
+export function predictBatch(gameId, draws, params = {}, stats = {}, n = 100, streams = []) {
+  const game = GAMES[gameId];
+  const rounds = Math.max(1, Math.min(SIM_MAX, Math.round(n) || 100));
+  const tally = { main: {}, special: {} };
+  const rows = MODEL_IDS.map((model, i) =>
+    generate(
+      gameId,
+      draws,
+      model,
+      params[model],
+      stats[model] || {},
+      rounds,
+      streams[i] || Math.random,
+      tally,
+    ),
+  );
+  const main = mostFrequent(tally.main, game.mainCount || game.sets);
+  const special = game.special ? mostFrequent(tally.special, game.special.count) : [];
+  const sourceSets = rows.length * (rounds + 1);
+  const counts = main.map((x) => tally.main[x]);
+  rows.push({
+    gameId,
+    gameType: game.type,
+    model: 'aggregate',
+    modelName: MODEL_META.aggregate.name,
+    numbers: game.type === 'digit3' ? main.map((x) => String(x).padStart(3, '0')) : main,
+    special,
+    sourceSets,
+    counts,
+    specialCounts: special.map((x) => tally.special[x]),
+    consensus: counts.reduce((a, b) => a + b, 0) / (main.length * sourceSets),
+    createdAt: new Date().toISOString(),
+  });
+  return rows;
 }

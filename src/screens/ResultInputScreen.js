@@ -139,7 +139,7 @@ export default function ResultInputScreen({ route, navigation }) {
       const result = await inputResult(gameId,selected || actual,replace);
       if (result.needsConfirmation) {
         Alert.alert('Thay kết quả đã chấm?',
-          '6 bộ gần nhất đã ghép với kết quả ngày ' + formatDateVN(result.previous.date) +
+          latest.length + ' bộ gần nhất đã ghép với kết quả ngày ' + formatDateVN(result.previous.date) +
           '. Thay kết quả sẽ tính lại AI. Nếu đây là kỳ khác, hãy tạo lượt dự đoán mới.',
           [{text:'Hủy',style:'cancel'},{text:'Thay kết quả',onPress:() => onSave(true)}]);
         return;
@@ -364,8 +364,8 @@ export default function ResultInputScreen({ route, navigation }) {
       </Card>
 
       <AppText muted size={13} style={{marginBottom:10}}>
-        {latest.length ? 'Chấm 6 bộ gần nhất • ' + formatDateTimeVN(latest[0].createdAt) :
-          'Hãy tạo một lượt dự đoán đủ 6 bộ cho giải này trước khi chấm.'}
+        {latest.length ? 'Chấm ' + latest.length + ' bộ gần nhất • ' + formatDateTimeVN(latest[0].createdAt) :
+          'Hãy tạo một lượt dự đoán đầy đủ cho giải này trước khi chấm.'}
       </AppText>
       <Button disabled={searching || !latest.length} loading={saving} title="💾 Lưu thủ công & so sánh" variant="success" onPress={() => onSave(false)} />
 
