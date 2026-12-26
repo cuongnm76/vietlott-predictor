@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, Text, Alert } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useApp } from '../context/AppContext';
-import { MODEL_IDS, MODEL_META, PARAM_RANGES, SIM_RANGE } from '../constants';
+import { MODEL_IDS, RESULT_IDS, MODEL_META, PARAM_RANGES, SIM_RANGE } from '../constants';
 import { Card, AppText, Button, SectionTitle, Divider } from '../components/ui';
 
 const THEME_OPTIONS = [
@@ -66,7 +66,7 @@ export default function SettingsScreen() {
       <SectionTitle>Mô hình mặc định</SectionTitle>
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {MODEL_IDS.map((m) => {
+          {RESULT_IDS.map((m) => {
             const active = settings.defaultModel === m;
             return (
               <TouchableOpacity
@@ -117,7 +117,7 @@ export default function SettingsScreen() {
           </AppText>
         </View>
         <AppText muted size={12} style={{ marginTop: 8 }}>
-          Mỗi lần "Tạo dự đoán", từng mô hình sẽ mô phỏng n bộ số rồi chọn bộ có kỳ vọng trúng cao nhất. n càng lớn càng ổn định nhưng chậm hơn một chút; thường n = 100–300 là đủ (kết quả gần như hội tụ trước khi đạt 1000).
+          Mỗi lượt lấy mẫu không lặp số. Ứng dụng chọn các số được nhiều phiếu nhất. Tăng số lượt mô phỏng sẽ tốn thêm thời gian.
         </AppText>
       </Card>
 
@@ -191,7 +191,7 @@ export default function SettingsScreen() {
         )}
         <View style={{ backgroundColor: theme.success + '18', borderRadius: 10, padding: 10, marginTop: 4 }}>
           <AppText size={12} color={theme.success}>
-            🤖 AI tự học: sau mỗi lần lưu kết quả, AI vừa điều chỉnh trọng số mô hình Thích ứng, vừa tự tinh chỉnh tham số của các mô hình (Tần suất, Markov, Thích ứng) để đạt độ chính xác cao nhất. Khi đó tham số do AI học sẽ được ưu tiên hơn giá trị bạn đặt ở đây.
+            Thích ứng học trọng số từ tất cả bộ số đã hiển thị và có kết quả tương ứng của từng giải. Các lượt mô phỏng và backtest không được dùng để học cá nhân.
           </AppText>
         </View>
         <Button
@@ -205,7 +205,7 @@ export default function SettingsScreen() {
       <SectionTitle>Thông tin ứng dụng</SectionTitle>
       <Card>
         <Row label="Tên" value="Vietlott Predictor" theme={theme} />
-        <Row label="Phiên bản" value="1.0.0" theme={theme} />
+        <Row label="Phiên bản" value="2.0.3" theme={theme} />
         <Row label="Nguồn dữ liệu" value="github.com/vietvudanh/vietlott-data" theme={theme} />
         <Row label="Lưu trữ" value="Cục bộ (offline)" theme={theme} />
         <Divider />

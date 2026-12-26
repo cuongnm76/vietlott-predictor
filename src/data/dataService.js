@@ -1,7 +1,7 @@
 // Tải dữ liệu lịch sử từ GitHub và lưu cục bộ để dùng offline
 import { DATA_BASE_URL, GAMES, GAME_LIST, STORAGE_KEYS } from '../constants';
 import { getJSON, setJSON, getString, setString } from '../storage/storage';
-import { parseGameData } from './parser';
+import { parseGameData, mergeDraws, normalizeDraw } from './parser';
 import { getMinhChinhResult } from './minhchinh';
 
 async function fetchText(url) {
@@ -19,20 +19,9 @@ export async function updateGame(gameId) {
   const fresh = parseGameData(gameId, text);
   if (fresh.length === 0) throw new Error('Không phân tích được dữ liệu');
   const existing = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
-  const byKey = new Map();
-  for (const d of existing) byKey.set(drawKey(d), d);
-  let added = 0;
-  for (const d of fresh) {
-    const k = drawKey(d);
-    if (!byKey.has(k)) {
-      byKey.set(k, d);
-      added++;
-    } else if (d.all && !byKey.get(k).all) {
-      // nâng cấp bản ghi 3D cũ (chỉ có Đặc biệt) lên bản đầy đủ mọi giải
-      byKey.set(k, d);
-    }
-  }
-  const merged = [...byKey.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const previous = mergeDraws(gameId,existing);
+  const merged = mergeDraws(gameId,[...previous,...fresh]);
+  const added = Math.max(0,merged.length - previous.length);
   await setJSON(STORAGE_KEYS.draws(gameId), merged);
   return added;
 }
@@ -59,7 +48,7 @@ export async function updateAllGames(onProgress) {
 }
 
 export async function getDraws(gameId) {
-  return (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
+  return mergeDraws(gameId,(await getJSON(STORAGE_KEYS.draws(gameId), [])) || []);
 }
 
 // Công cụ quét kết quả thực tế trên mạng theo ngày quay thưởng.
@@ -72,10 +61,6 @@ export async function fetchResultByDate(gameId, dateISO) {
   const url = `${DATA_BASE_URL}/${game.file}`;
   const text = await fetchText(url);
   const draws = parseGameData(gameId, text);
-  if (draws.length > 0) {
-    await setJSON(STORAGE_KEYS.draws(gameId), draws);
-    await setString(STORAGE_KEYS.lastUpdate, new Date().toISOString());
-  }
   const target = new Date(dateISO + 'T00:00:00').getTime();
   let found = null;
   let nearest = null;
@@ -94,6 +79,7 @@ export async function fetchResultByDate(gameId, dateISO) {
   }
   return {
     found,
+    extras: draws.filter(d => d.date === dateISO && d !== found),
     nearest,
     exactMatch: !!found,
     total: draws.length,
@@ -103,25 +89,6 @@ export async function fetchResultByDate(gameId, dateISO) {
 }
 
 // Khóa nhận dạng 1 kỳ theo nội dung (ngày + bộ số) -> Lotto 2 kỳ/ngày vẫn giữ cả hai
-function drawKey(d) {
-  return d.date + '|' + ((d.main && d.main.join('-')) || (d.special && d.special.join('-')) || '');
-}
-
-// Thêm/cập nhật 1 kỳ vào dữ liệu cục bộ (không ghi đè kỳ khác cùng ngày)
-async function mergeDraw(gameId, draw) {
-  const draws = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
-  const k = drawKey(draw);
-  const idx = draws.findIndex((d) => drawKey(d) === k);
-  if (idx >= 0) draws[idx] = draw;
-  else draws.push(draw);
-  draws.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  await setJSON(STORAGE_KEYS.draws(gameId), draws);
-  return draws;
-}
-
-// Tìm kết quả theo ngày: ƯU TIÊN minhchinh.com, nếu không có thì thử dữ liệu GitHub.
-// Trả về { found, extras, source, latestDate }
-//   extras: các kỳ khác cùng ngày (Lotto 5/35 có kỳ 13h ngoài kỳ 21h)
 export async function findResultByDate(gameId, dateISO) {
   let latestDate = null;
   let note = null; // thông tin gỡ lỗi khi không tìm thấy (hiện cho người dùng)
@@ -131,12 +98,10 @@ export async function findResultByDate(gameId, dateISO) {
     if (mc) {
       latestDate = mc.latestDate || latestDate;
       if (mc.error) note = mc.error;
-      if (mc.found) {
-        const extras = mc.extras || [];
-        await mergeDraw(gameId, mc.found);
-        for (const ex of extras) await mergeDraw(gameId, ex);
-        await setString(STORAGE_KEYS.lastUpdate, new Date().toISOString());
-        return { found: mc.found, extras, source: 'minhchinh.com', latestDate };
+      const found = normalizeDraw(GAMES[gameId],mc.found);
+      if (found && found.date === dateISO && (!found.all || found.all.length === 20)) {
+        const extras = mergeDraws(gameId,mc.extras || []).filter(d => d.date === dateISO);
+        return { found, extras, source: 'minhchinh.com', latestDate };
       }
     }
   } catch (e) {
@@ -147,11 +112,7 @@ export async function findResultByDate(gameId, dateISO) {
     const gh = await fetchResultByDate(gameId, dateISO);
     if (!latestDate) latestDate = gh.latestDate || null;
     if (gh.found) {
-      // lấy các kỳ khác cùng ngày (Lotto 5/35: kỳ 13h) từ dữ liệu đã lưu
-      const draws = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
-      const k0 = drawKey(gh.found);
-      const extras = draws.filter((d) => d.date === dateISO && drawKey(d) !== k0);
-      return { found: gh.found, extras, source: 'vietlott-data', latestDate };
+      return { found: gh.found, extras: gh.extras, source: 'vietlott-data', latestDate };
     }
     return { found: null, extras: [], source: null, latestDate, note };
   } catch (e) {

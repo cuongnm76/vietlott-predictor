@@ -1,0 +1,250 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadModule, SRC } = require('./load');
+const { normalizeDraw, mergeDraws, parseGameData } = loadModule(SRC + '/data/parser');
+const { GAMES, MODEL_IDS } = loadModule(SRC + '/constants');
+const { backtest, startBacktest, seeded } = loadModule(SRC + '/models/backtest');
+const { evaluatePrediction, recordResult } = loadModule(SRC + '/models/learning');
+const { predictSimulated } = loadModule(SRC + '/models/predict');
+const { bayesianScores } = loadModule(SRC + '/models/scoring');
+const date = '2024-02-29';
+const result = [1, 2, 3, 4, 5, 6];
+const mega = (rec) => normalizeDraw(GAMES.mega645, { date, result, ...rec });
+const history = Array.from({ length: 8 }, (_, i) => ({
+  date: '2024-01-0' + (i + 1),
+  result: [1, 2, 3, 4, 5, 6 + i],
+}));
+test('calendar, syntax, bounds and uniqueness', () => {
+  for (const bad of ['2023-02-29', '2024-13-01', '01/01/2024']) assert.equal(mega({ date: bad }), null);
+  for (const n of [0, 46, 5, '6x', 6.5, null, true])
+    assert.equal(mega({ result: [1, 2, 3, 4, 5, n] }), null);
+  assert.deepEqual(mega({ result: ['06', 5, 4, 3, 2, 1] }).main, result);
+  assert.equal(parseGameData('mega645', 'bad\n' + JSON.stringify({ date, result })).length, 1);
+});
+test('Power bonus preserved but not counted', () => {
+  const actual = normalizeDraw(GAMES.power655, { date, result: [...result, 7] });
+  assert.equal(actual.bonus, 7);
+  assert.equal(evaluatePrediction('power655', { numbers: [7] }, actual).hits, 0);
+  assert.equal(normalizeDraw(GAMES.power655, { date, result: [...result, 6] }), null);
+});
+test('Loto orders numeric IDs, replaces corrections, separates special pool', () => {
+  const a = { date, result, id: '10' };
+  const b = { ...a, id: '09', result: [1, 2, 3, 4, 5, 1] };
+  const draws = mergeDraws('loto535', [a, b, a, { ...a, result: [1, 2, 3, 4, 5, 12] }]);
+  assert.deepEqual(
+    draws.map((d) => d.special[0]),
+    [1, 12],
+  );
+  assert.equal(evaluatePrediction('loto535', { numbers: [1], special: [1] }, draws[0]).hits, 2);
+  assert.equal(mergeDraws('loto535', [{ date, result: [1, 2, 3, 4, 5, 13] }]).length, 0);
+});
+test('Max 3D keeps zeros and counts a match once', () => {
+  const actual = normalizeDraw(GAMES.max3d, { date, prizes: { special: [0, '07'], first: [7] } });
+  assert.deepEqual(actual.all, ['000', '007', '007']);
+  assert.equal(evaluatePrediction('max3d', { numbers: ['007', '007'] }, actual).hits, 1);
+  assert.throws(() => backtest('max3d', [actual], { warmup: 1 }));
+});
+test('no training on empty evaluation', () => {
+  assert.deepEqual(recordResult({}, 'mega645', [], mega({})).stats, {});
+});
+test('Bayesian categorical distribution sums to one', () => {
+  const s = bayesianScores([result, result], 1, 45);
+  assert.ok(Math.abs(Object.values(s).reduce((a, b) => a + b) - 1) < 1e-10);
+});
+test('walk forward is repeatable, order independent and prefix invariant', () => {
+  const opts = { warmup: 3, limit: 10, sims: 10 };
+  const step = startBacktest('mega645', history, opts);
+  assert.deepEqual(step().rows, backtest('mega645', history.slice(0, 4), opts).rows);
+  const r = backtest('mega645', history, opts);
+  assert.deepEqual(r, backtest('mega645', [...history].reverse(), opts));
+  assert.equal(r.count, 5);
+  assert.equal(r.rows[0].delta, 0);
+  assert.equal(r.expected, 0.8);
+  assert.throws(() => backtest('mega645', history, { limit: 0 }));
+});
+for (const game of Object.values(GAMES))
+  test(game.name + ' • six simulation models', () => {
+    for (const model of MODEL_IDS) {
+      const p = predictSimulated(game.id, [], model, {}, {}, 10, seeded(123));
+      assert.equal(new Set(p.numbers).size, game.mainCount || game.sets);
+      assert.ok(p.consensus > 0 && p.consensus <= 1);
+      assert.equal(p.special.length, game.special?.count || 0);
+      assert.ok(p.numbers.every((n) => (game.sets ? /^\d{3}$/.test(n) : n >= 1 && n <= game.mainMax)));
+    }
+  });
+test('quick input keeps special equal to a main number', () => {
+  const { parseQuick } = loadModule(SRC + '/data/parser');
+  const read = (text) => parseQuick(GAMES.loto535, date, text);
+  assert.deepEqual(read('1 2,3,4,5 05').special, [5]);
+  for (const bad of ['1 2 3 4 5', '1 2 3 4 5 -6', '1 2 3 4 5 6 7']) assert.equal(read(bad), null);
+});
+
+const { migrateStorage } = loadModule(SRC + '/storage/migrate');
+const { STORAGE_KEYS } = loadModule(SRC + '/constants');
+function legacyStore() {
+  const entries = new Map([
+    ['vp:settings', '{"simulations":250}'],
+    ['vp:predictions', '[{"id":"old","result":{"hits":2}}]'],
+    ['vp:modelStats', '{"mega645":{"adaptive":{"count":7,"params":{"windowSize":40},"adaptiveWeights":{"gap":0.2}}}}'],
+    ['vp:lastUpdate', '2025-01-01T00:00:00Z'],
+    ['other', 'ignore'],
+  ]);
+  for (const id of Object.keys(GAMES)) {
+    entries.set('vp:draws:' + id, JSON.stringify(history));
+    entries.set('vp:history:' + id, '[1,2]');
+  }
+  return {
+    entries, getAllKeys: async () => [...entries.keys()],
+    getItem: async key => entries.get(key) ?? null,
+    setItem: async (key, value) => entries.set(key, value),
+  };
+}
+test('upgrade retains original bytes and activates all five histories and learned state', async () => {
+  const store = legacyStore();
+  const before = [...store.entries];
+  await migrateStorage(store);
+  for (const [key, value] of before) {
+    assert.equal(await store.getItem(key), value);
+    if (key.startsWith('vp:')) assert.equal(await store.getItem(key.replace('vp:', 'vp:v2:')), value);
+  }
+  assert.equal(await store.getItem('vp:v2:other'), null);
+  assert.equal(JSON.parse(await store.getItem(STORAGE_KEYS.modelStats)).mega645.adaptive.count, 7);
+  for (const id of Object.keys(GAMES)) assert.ok(await store.getItem(STORAGE_KEYS.draws(id)));
+});
+test('resume after write interruption without overwriting newer data or reversing reset', async () => {
+  const store = legacyStore();
+  const write = store.setItem;
+  store.setItem = async (key,value) => {
+    if (key === STORAGE_KEYS.modelStats) throw new Error('full');
+    return write(key,value);
+  };
+  await assert.rejects(migrateStorage(store), /full/);
+  assert.equal(await store.getItem('vp:v2:migrated'), null);
+  store.setItem = write;
+  await write(STORAGE_KEYS.settings, '{}');
+  await migrateStorage(store);
+  assert.equal(await store.getItem(STORAGE_KEYS.settings), '{}');
+  await write(STORAGE_KEYS.modelStats, '{}');
+  await migrateStorage(store);
+  assert.equal(await store.getItem(STORAGE_KEYS.modelStats), '{}');
+});
+
+const { compareResult, learnDisplayed, latestBatch } = loadModule(SRC + '/models/compare');
+const batch = (offset = 0) => MODEL_IDS.map((model,i) => ({
+  id: String(i + offset), saved:true, batch:1000+offset, gameId:'mega645', model,
+  createdAt:'2024-02-29T02:00:00Z', numbers:model === 'frequency' ? result : [7,8,9,10,11,12],
+}));
+const compare = predictions => compareResult('mega645',mega({}),predictions);
+test('only latest displayed six for this game, no fallback after reload',()=>{
+  const other = batch(30).map(p=>({...p,gameId:'power655'}));
+  const first = compare([...other,...batch(),...batch(6)]);
+  assert.equal(first.evaluatedCount,6);
+  assert.deepEqual(first.related.map(p=>p.id),batch(6).map(p=>p.id));
+  assert.ok(first.predictions.slice(0,12).every(p=>!p.result));
+  const again = compare(JSON.parse(JSON.stringify(first.predictions)));
+  assert.equal(again.evaluatedCount,0);
+  assert.deepEqual(again.related,first.related);
+  assert.deepEqual(again.stats,first.stats);
+});
+test('incomplete latest batch never borrows earlier numbers',()=>{
+  assert.throws(()=>compare([...batch(10).slice(1),...batch()]));
+  assert.equal(latestBatch('mega645',[]).length,0);
+});
+test('internal candidates and unpaired rows never train',()=>{
+  const saved=compare(batch()).predictions;
+  const fake = saved.map(p=>({...p,batch:2000,displayed:false}));
+  const sims = saved.map(p=>({...p,batch:3000,saved:false}));
+  assert.deepEqual(learnDisplayed([...saved,...fake,...sims,...batch(40)]),learnDisplayed(saved));
+  assert.deepEqual(latestBatch('mega645',[...saved,...fake,...sims]),saved);
+});
+test('all 205 batches influence AI even after chart truncation',()=>{
+  const first=compare(batch());
+  const rows=[...first.predictions];
+  for(let i=1;i<=204;i++){
+    const r=compareResult('mega645',mega({result:[7,8,9,10,11,12]}),batch(i*6));
+    rows.push(...r.predictions);
+  }
+  const stats=learnDisplayed(rows).mega645;
+  assert.equal(stats.adaptive.samples,1230);
+  assert.equal(stats.adaptive.learningSteps,205);
+  assert.equal(stats.frequency.history.length,200);
+  assert.equal(stats.frequency.hitRate,1/205);
+  assert.ok(stats.adaptive.adaptiveWeights.frequency > learnDisplayed(rows.slice(6)).mega645.adaptive.adaptiveWeights.frequency);
+});
+test('correction requires confirmation and replaces exactly one batch',()=>{
+  const first=compare(batch()).predictions;
+  const next=compare([...batch(10),...first]);
+  const actual=mega({result:[7,8,9,10,11,12]});
+  assert.equal(compareResult('mega645',actual,next.predictions).needsConfirmation,true);
+  const fixed=compareResult('mega645',actual,next.predictions,0.3,true);
+  assert.deepEqual(fixed.predictions.slice(6),first);
+  assert.equal(fixed.stats.mega645.frequency.hitRate,0.5);
+  assert.equal(fixed.stats.mega645.adaptive.samples,12);
+});
+test('legacy results are rescored and explicit reset is respected',()=>{
+  const old=compare(batch()).predictions;
+  old.forEach(p=>p.result.hits=0);
+  assert.equal(learnDisplayed(old).mega645.frequency.totalHits,6);
+  assert.deepEqual(learnDisplayed(old.map(p=>({...p,excluded:true}))),{});
+});
+test('legacy arrays and paged storage round-trip without losing older pairs',async()=>{
+  const {readPredictions,predictionEntries}=loadModule(SRC+'/storage/predictions');
+  const store=legacyStore();
+  const rows=Array.from({length:205},(_,i)=>compare(batch(6*i)).predictions).flat();
+  await store.setItem(STORAGE_KEYS.predictions,JSON.stringify(rows));
+  assert.deepEqual(await readPredictions(store),rows);
+  for(const [key,value] of predictionEntries(rows,0)) await store.setItem(key,value);
+  const restored=await readPredictions(store);
+  assert.deepEqual(restored,rows);
+  assert.equal(learnDisplayed(restored).mega645.adaptive.samples,1230);
+  store.entries.delete(STORAGE_KEYS.predictions+':part:1');
+  await assert.rejects(readPredictions(store),/Thiếu/);
+});
+
+const { predictBatch } = loadModule(SRC + '/models/predict');
+const { summarizeStats } = loadModule(SRC + '/models/learning');
+const fixedStreams = () => MODEL_IDS.map(() => () => 0);
+test('all simulations and final sets count once, with independent special votes',()=>{
+  const rows = predictBatch('loto535',[],{}, {},100,fixedStreams());
+  const aggregate=rows[6];
+  assert.equal(aggregate.modelName,'Tổng hợp dự đoán');
+  assert.deepEqual(aggregate.numbers,[1,2,3,4,5]);
+  assert.deepEqual(aggregate.counts,Array(5).fill(606));
+  assert.deepEqual(aggregate.special,[1]);
+  assert.deepEqual(aggregate.specialCounts,[606]);
+  assert.equal(aggregate.consensus,1);
+  assert.equal(rows.some(row=>'votes' in row),false);
+});
+test('3D counts triples, preserves leading zeros, and isolates each request',()=>{
+  for (const game of ['max3d','max3dpro']) {
+    const a=predictBatch(game,[],{}, {},3,fixedStreams())[6];
+    assert.deepEqual(a.numbers,['000','001']);
+    assert.deepEqual(a.counts,[24,24]);
+  }
+});
+test('all games rank the exact six simulation streams without rerunning them',()=>{
+  for (const g of Object.values(GAMES)) {
+    const rows=predictBatch(g.id,[],{}, {},1,MODEL_IDS.map((_,i)=>seeded(i+42)));
+    const counts={};
+    // With one round each, the six displayed sets duplicate the six samples.
+    rows.slice(0,6).forEach(p=>p.numbers.forEach(x=>counts[x]=(counts[x]||0)+2));
+    const expected=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a-b)
+      .slice(0,g.mainCount||g.sets).sort((a,b)=>a-b);
+    assert.deepEqual(rows[6].numbers.map(String),expected);
+    assert.deepEqual(rows[6].counts,expected.map(x=>counts[x]));
+  }
+});
+test('score seven displayed rows only, keep legacy six and never train on raw votes',()=>{
+  const saved=predictBatch('mega645',[],{}, {},10,fixedStreams()).map((p,i)=>({
+    ...p,id:'new'+i,batch:5000,batchSize:7,saved:true,displayed:true
+  }));
+  const old=compare(batch()).predictions;
+  const out=compare([...saved,...old]);
+  assert.equal(out.evaluatedCount,7);
+  assert.equal(out.related[6].result.hits,6);
+  assert.equal(out.stats.mega645.adaptive.samples,13);
+  assert.equal(summarizeStats(out.stats,'mega645').aggregate.hitRate,1);
+  assert.equal(compare(out.predictions).evaluatedCount,0);
+  assert.throws(()=>compare([...saved.slice(0,6),...old]));
+  assert.equal(compare(old).related.length,6);
+});

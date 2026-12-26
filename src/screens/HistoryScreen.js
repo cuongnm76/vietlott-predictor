@@ -77,12 +77,13 @@ export default function HistoryScreen() {
                   special={p.special}
                   digit3={p.gameType === 'digit3'}
                   size={36}
+                  specialHits={p.result?.special}
                   hits={p.result ? (p.gameType === 'digit3' ? (p.result.all || p.result.special) : p.result.numbers) : null}
                 />
 
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                   <AppText muted size={11}>
-                    {formatDateTimeVN(p.createdAt)} • tin cậy {pct(p.confidence)}
+                    {formatDateTimeVN(p.createdAt)}
                   </AppText>
                   {p.result ? (
                     <AppText

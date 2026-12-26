@@ -2,7 +2,8 @@
   "expo": {
     "name": "Vietlott Predictor",
     "slug": "vietlott-predictor",
-    "version": "1.0.0",
+    "plugins": ["./scripts/withStorage"],
+    "version": "2.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +15,7 @@
     "assetBundlePatterns": ["**/*"],
     "android": {
       "package": "com.vietlott.predictor",
-      "versionCode": 1,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B1220"

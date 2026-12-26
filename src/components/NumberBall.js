@@ -38,7 +38,7 @@ export function NumberBall({ value, size = 42, color, hit, special, dim }) {
 }
 
 // Hiển thị 1 bộ số (giải standard hoặc digit3)
-export function NumberRow({ numbers = [], special = [], hits = null, size = 42, digit3 = false }) {
+export function NumberRow({ numbers = [], special = [], hits = null, specialHits = [], size = 42, digit3 = false }) {
   const hitSet = hits ? new Set(hits) : null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -53,7 +53,7 @@ export function NumberRow({ numbers = [], special = [], hits = null, size = 42, 
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ marginHorizontal: 4, color: '#94A3B8', fontWeight: '800' }}>•</Text>
           {special.map((n, i) => (
-            <NumberBall key={'s' + i} value={n} size={size} special />
+            <NumberBall key={'s' + i} value={n} size={size} special hit={specialHits?.includes(n)} />
           ))}
         </View>
       )}

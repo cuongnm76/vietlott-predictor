@@ -86,8 +86,8 @@ export function parseStandardTable(text, game) {
     }
     const date = `${yyyy}-${mm}-${dd}`;
     // dedupe theo ngày + bộ số -> Lotto 5/35 (2 kỳ/ngày) giữ cả hai kỳ vì số khác nhau
-    const key = date + '|' + main.join('-');
-    if (!out.find((o) => o.date + '|' + o.main.join('-') === key)) {
+    const key = date + "|" + main.join("-") + "|" + special;
+    if (!out.find((o) => o.date + '|' + o.main.join("-") + "|" + o.special === key)) {
       out.push({ date, id: 'mc', main, special });
     }
   }
@@ -127,7 +127,7 @@ export function parse3DFull(text, game) {
     }
   }
   const special = prizes.special || [];
-  if (special.length < game.sets) return null;
+  if (all.length !== 20 || special.length < game.sets) return null;
   const digits = all.join('').split('').map((c) => parseInt(c, 10));
   return { special: special.slice(0, game.sets), all, digits, prizes };
 }
@@ -157,7 +157,8 @@ export async function getMinhChinhResult(gameId, dateISO) {
       const text = stripTags(await fetchHtml(dateUrl(gameId, dd, mm, yyyy)));
       // Xác minh ngày kết quả trên trang khớp ngày yêu cầu (tránh nhận nhầm kỳ gần nhất)
       const pageDate = extract3DDate(text);
-      if (pageDate && pageDate !== dateISO) {
+      if (!pageDate) throw new Error("Không xác minh được ngày quay");
+      if (pageDate !== dateISO) {
         return { found: null, extras: [], latestDate: pageDate, error: `Trang chỉ có kết quả ngày ${pageDate}` };
       }
       const parsed = parse3DFull(text, game);

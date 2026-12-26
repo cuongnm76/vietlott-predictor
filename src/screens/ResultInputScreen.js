@@ -1,3 +1,5 @@
+import { drawKey, latestBatch } from '../models/compare';
+import { parseQuick } from '../data/parser';
 import React, { useState, useLayoutEffect } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Text, Platform, Alert } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -5,7 +7,7 @@ import { useApp } from '../context/AppContext';
 import { GAMES } from '../constants';
 import { Card, AppText, Button, SectionTitle, Divider, Pill } from '../components/ui';
 import { NumberRow } from '../components/NumberBall';
-import { formatDateVN, toISODate } from '../utils';
+import { formatDateVN, formatDateTimeVN, toISODate } from '../utils';
 
 // Cấu trúc giải cho Max 3D / Max 3D Pro (nhập/lưu toàn bộ)
 const PRIZE_INPUTS = [
@@ -61,8 +63,9 @@ function Stepper({ value, onChange, min, max, theme }) {
 export default function ResultInputScreen({ route, navigation }) {
   const { gameId } = route.params;
   const game = GAMES[gameId];
-  const { theme, inputResult, predictions, searchResultOnline } = useApp();
+  const { theme, inputResult, searchResultOnline, predictions } = useApp();
 
+  const latest = latestBatch(gameId,predictions);
   const [date, setDate] = useState(new Date());
   const [showPicker, setShowPicker] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -72,6 +75,9 @@ export default function ResultInputScreen({ route, navigation }) {
   const [special, setSpecial] = useState(game.special ? [game.special.min] : []);
   const [prize3d, setPrize3d] = useState({ special: '', first: '', second: '', third: '' });
   const [comparison, setComparison] = useState(null);
+  const [lookup, setLookup] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const lock = React.useRef(false);
   const [quick, setQuick] = useState('');
 
   useLayoutEffect(() => {
@@ -80,7 +86,7 @@ export default function ResultInputScreen({ route, navigation }) {
 
   const onDateChange = (event, selected) => {
     setShowPicker(Platform.OS === 'ios');
-    if (selected) setDate(selected);
+    if (selected) { setDate(selected); setLookup(null); setComparison(null); }
   };
 
   const buildActual = () => {
@@ -89,7 +95,12 @@ export default function ResultInputScreen({ route, navigation }) {
       const prizes = {};
       const all = [];
       for (const spec of PRIZE_INPUTS) {
-        const nums = (String(prize3d[spec.key]).match(/\d{3}/g) || []).slice(0, spec.count);
+        const raw = prize3d[spec.key].replace(/ /g,'');
+        if (raw.length !== spec.count * 3) {
+          Alert.alert(spec.label, 'Cần đủ ' + spec.count + ' bộ ba chữ số.');
+          return null;
+        }
+        const nums = raw.match(/\d{3}/g);
         if (nums.length) {
           prizes[spec.key] = nums;
           all.push(...nums);
@@ -104,6 +115,10 @@ export default function ResultInputScreen({ route, navigation }) {
       return { date: iso, id: 'manual', special: special.slice(0, game.sets), all, digits, prizes };
     }
     // standard
+    if (main.length !== game.mainCount || (game.special && special.length !== game.special.count)) {
+      Alert.alert('Vui lòng chọn đủ số');
+      return null;
+    }
     const uniq = new Set(main);
     if (uniq.size !== main.length) {
       Alert.alert('Số trùng', 'Các số chính không được trùng nhau.');
@@ -112,19 +127,35 @@ export default function ResultInputScreen({ route, navigation }) {
     return { date: iso, id: 'manual', main: [...main].sort((a, b) => a - b), special };
   };
 
-  const onSave = async () => {
+  const onSave = async (replace = false) => {
     const actual = buildActual();
     if (!actual) return;
-    const { evaluatedCount } = await inputResult(gameId, actual);
-    // hiển thị so sánh
-    const related = predictions.filter((p) => p.gameId === gameId);
-    setComparison({ actual, evaluatedCount, related });
-    Alert.alert(
-      'Đã lưu kết quả',
-      evaluatedCount > 0
-        ? `Đã so sánh & cập nhật ${evaluatedCount} dự đoán. AI đã tinh chỉnh tham số mô hình.`
-        : 'Đã lưu. Chưa có dự đoán nào của giải này để so sánh.'
-    );
+    if (lock.current || searching) return;
+    lock.current = true;
+    setSaving(true);
+    try {
+      const selected = [lookup?.found, ...(lookup?.extras || [])].filter(Boolean)
+        .find(d => drawKey(d) === drawKey(actual));
+      const result = await inputResult(gameId,selected || actual,replace);
+      if (result.needsConfirmation) {
+        Alert.alert('Thay kết quả đã chấm?',
+          latest.length + ' bộ gần nhất đã ghép với kết quả ngày ' + formatDateVN(result.previous.date) +
+          '. Thay kết quả sẽ tính lại AI. Nếu đây là kỳ khác, hãy tạo lượt dự đoán mới.',
+          [{text:'Hủy',style:'cancel'},{text:'Thay kết quả',onPress:() => onSave(true)}]);
+        return;
+      }
+      const { evaluatedCount, related, stats } = result;
+      const steps = stats[gameId]?.adaptive?.learningSteps || 0;
+      setComparison({actual,evaluatedCount,related,steps,samples:stats[gameId]?.adaptive?.samples || 0});
+      Alert.alert('Đã lưu kết quả', evaluatedCount
+        ? 'Đã chấm ' + evaluatedCount + ' dự đoán và cập nhật trọng số Thích ứng (AI).'
+        : related.length ? 'Chỉ đối chiếu. Không có dữ liệu mới để AI học.' : 'Chưa có dự đoán phù hợp cho kỳ này.');
+    } catch (error) {
+      Alert.alert('Không thể lưu', error.message);
+    } finally {
+      setSaving(false);
+      lock.current = false;
+    }
   };
 
   // Điền kết quả vào ô nhập theo thứ tự GIẢM DẦN (lớn -> bé) và cập nhật ngày
@@ -150,21 +181,15 @@ export default function ResultInputScreen({ route, navigation }) {
 
   // Nhập nhanh: tách các số trong chuỗi rồi tự điền vào ô (giảm dần)
   const applyQuick = () => {
-    const nums = (quick.match(/\d+/g) || []).map((x) => parseInt(x, 10));
-    const valid = nums.filter((n) => n >= game.mainMin && n <= game.mainMax);
-    const uniq = [...new Set(valid)];
-    if (uniq.length < game.mainCount) {
-      Alert.alert(
-        'Chưa đủ số',
-        `Hãy nhập ít nhất ${game.mainCount} số trong khoảng ${game.mainMin}–${game.mainMax}, cách nhau bởi dấu cách hoặc phẩy.`
-      );
+    const parsed = parseQuick(game,toISODate(date),quick);
+    if (!parsed || parsed.bonus != null) {
+      Alert.alert('Bộ số không hợp lệ', 'Nhập đúng ' + game.mainCount + ' số chính khác nhau' +
+        (game.special ? ' và một số đặc biệt từ 1 đến 12.' : '.'));
       return;
     }
-    setMain(uniq.slice(0, game.mainCount).sort((a, b) => b - a));
-    if (game.special && uniq.length > game.mainCount) {
-      const sp = uniq[game.mainCount];
-      if (sp >= game.special.min && sp <= game.special.max) setSpecial([sp]);
-    }
+    setComparison(null);
+    setMain([...parsed.main].reverse());
+    setSpecial(parsed.special);
     setQuick('');
   };
 
@@ -175,20 +200,9 @@ export default function ResultInputScreen({ route, navigation }) {
       const iso = toISODate(date);
       const info = await searchResultOnline(gameId, iso);
       if (info && info.found) {
-        const extras = info.extras || [];
+        setLookup(info);
+        setComparison(null);
         fillFromDraw(info.found);
-        const { evaluatedCount } = await inputResult(gameId, info.found, extras);
-        const related = predictions.filter((p) => p.gameId === gameId);
-        setComparison({ actual: info.found, evaluatedCount, related });
-        Alert.alert(
-          'Đã tìm thấy & lưu',
-          `Kết quả ngày ${formatDateVN(info.found.date)} (nguồn: ${info.source || 'mạng'}) đã được điền (lớn → bé) và lưu. ` +
-            (extras.length > 0 ? `Đã lưu thêm ${extras.length} kỳ khác cùng ngày (vd Lotto kỳ 13h). ` : '') +
-            (game.type === 'digit3' ? 'Đã lưu toàn bộ các giải. ' : '') +
-            (evaluatedCount > 0
-              ? `Đã so sánh ${evaluatedCount} dự đoán; AI đã tinh chỉnh tham số.`
-              : 'Chưa có dự đoán nào để so sánh.')
-        );
       } else {
         Alert.alert(
           'Không có kết quả',
@@ -226,20 +240,24 @@ export default function ResultInputScreen({ route, navigation }) {
       <Button
         title={searching ? 'Đang tìm trên mạng…' : '🔎 Tự tìm kết quả trên mạng'}
         onPress={onSearchOnline}
+        disabled={saving}
         loading={searching}
         style={{ marginTop: 4 }}
       />
       <AppText muted size={11} style={{ textAlign: 'center', marginTop: 8 }}>
-        Tự quét kết quả ngày {formatDateVN(date)} từ minhchinh.com (ưu tiên), rồi điền + lưu + so sánh.
-        Hoặc nhập thủ công bên dưới.
+        Tìm kiếm và Điền chỉ điền biểu mẫu. Kiểm tra đúng kỳ rồi bấm Lưu để chấm và cập nhật AI.
       </AppText>
+      {lookup?.extras?.length > 0 && [lookup.found,...lookup.extras].map(d => (
+        <Button key={drawKey(d)} variant="outline" title={'Điền ' + d.main.join(' ') + ' + ' + d.special.join(' ')}
+          onPress={() => { setComparison(null); fillFromDraw(d); }} />
+      ))}
 
       <SectionTitle>Nhập kết quả thực tế</SectionTitle>
       <Card>
         {game.type === 'digit3' ? (
           <View>
             <AppText muted size={12} style={{ marginBottom: 8 }}>
-              Nhập kết quả TẤT CẢ các giải (mỗi số 3 chữ số, cách nhau bởi dấu cách). Bắt buộc giải Đặc biệt.
+              Nhập kết quả TẤT CẢ các giải (mỗi số 3 chữ số, cách nhau bởi dấu cách). Cần đủ 20 bộ số.
             </AppText>
             {PRIZE_INPUTS.map((spec) => (
               <View key={spec.key} style={{ marginBottom: 12 }}>
@@ -280,8 +298,8 @@ export default function ResultInputScreen({ route, navigation }) {
               <TextInput
                 value={quick}
                 onChangeText={setQuick}
-                keyboardType="number-pad"
-                placeholder={`VD: 32 31 24 11 5${game.special ? ' 7' : ''}`}
+                keyboardType="default"
+                placeholder={`VD: 32 31 24 11 5${game.special ? ' 7' : ' 2'}`}
                 placeholderTextColor={theme.textMuted}
                 style={{
                   flex: 1,
@@ -345,9 +363,13 @@ export default function ResultInputScreen({ route, navigation }) {
         )}
       </Card>
 
-      <Button title="💾 Lưu thủ công & so sánh" variant="success" onPress={onSave} />
+      <AppText muted size={13} style={{marginBottom:10}}>
+        {latest.length ? 'Chấm ' + latest.length + ' bộ gần nhất • ' + formatDateTimeVN(latest[0].createdAt) :
+          'Hãy tạo một lượt dự đoán đầy đủ cho giải này trước khi chấm.'}
+      </AppText>
+      <Button disabled={searching || !latest.length} loading={saving} title="💾 Lưu thủ công & so sánh" variant="success" onPress={() => onSave(false)} />
 
-      {comparison ? (
+      {comparison && comparison.related[0]?.batch === latest[0]?.batch ? (
         <Card style={{ marginTop: 16 }}>
           <SectionTitle>Kết quả ngày {formatDateVN(comparison.actual.date)}</SectionTitle>
           <View style={{ alignItems: 'center', marginBottom: 8 }}>
@@ -361,12 +383,10 @@ export default function ResultInputScreen({ route, navigation }) {
           <AppText weight="700" style={{ marginBottom: 8 }}>
             So sánh dự đoán ({comparison.related.length})
           </AppText>
-          {comparison.related.length === 0 ? (
-            <AppText muted size={13}>
-              Chưa có dự đoán nào cho giải này.
-            </AppText>
-          ) : (
-            comparison.related.slice(0, 10).map((p) => (
+          {comparison.related.length > 0 && <AppText muted size={13}>
+            {comparison.evaluatedCount ? 'Đã cập nhật AI' : 'Đã chấm trước đó'} • AI học từ {comparison.samples} bộ đã chấm trong {comparison.steps} lượt của giải này.
+          </AppText>}
+          {comparison.related.map((p) => (
               <View key={p.id} style={{ marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Pill label={p.modelName} color={game.color} />
@@ -380,12 +400,14 @@ export default function ResultInputScreen({ route, navigation }) {
                     </AppText>
                   )}
                 </View>
+                <AppText muted size={12}>{formatDateTimeVN(p.createdAt)}</AppText>
                 <View style={{ marginTop: 6 }}>
                   <NumberRow
                     numbers={p.numbers}
                     special={p.special}
                     digit3={game.type === 'digit3'}
                     size={34}
+                    specialHits={comparison.actual.special}
                     hits={
                       game.type === 'digit3'
                         ? comparison.actual.all || comparison.actual.special
@@ -394,8 +416,7 @@ export default function ResultInputScreen({ route, navigation }) {
                   />
                 </View>
               </View>
-            ))
-          )}
+            ))}
         </Card>
       ) : null}
     </ScrollView>
