@@ -87,7 +87,7 @@ export const MODEL_META = {
   aggregate: {
     id: 'aggregate',
     name: 'Tổng hợp dự đoán',
-    desc: 'Chọn các số xuất hiện nhiều nhất trong các lượt mô phỏng và 6 bộ cuối cùng.',
+    desc: 'Ưu tiên số lặp trong 6 bộ hiển thị, chỉ bổ sung số còn thiếu từ mô phỏng.',
   },
   random: {
     id: 'random',

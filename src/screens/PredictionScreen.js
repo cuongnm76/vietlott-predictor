@@ -6,6 +6,24 @@ import { Card, AppText, Button, Pill, SectionTitle, Divider } from '../component
 import { NumberRow } from '../components/NumberBall';
 import { pct } from '../utils';
 
+function AggregateDetails({ row }) {
+  const describe = (value, votes, simulated) =>
+    String(value).padStart(2,'0') + (votes >= 2
+      ? ' (' + votes + '/' + row.sourceSets + ' bộ)'
+      : ' (' + simulated + '/' + row.simulationSets + ' mô phỏng)');
+  const group = repeated => row.numbers.map((x,i) => (row.counts[i] >= 2) === repeated
+    ? describe(x,row.counts[i],row.simulationCounts[i]) : null).filter(Boolean).join(' · ');
+  const priority = group(true);
+  const supplement = group(false);
+  return (
+    <View style={{marginTop:10,gap:6}}>
+      {!!priority && <AppText size={13}>Ưu tiên từ 6 bộ hiển thị — {priority}</AppText>}
+      {!!supplement && <AppText size={13}>Bổ sung từ mô phỏng — {supplement}</AppText>}
+      {row.special.length > 0 && <AppText size={13}>Đặc biệt — {describe(row.special[0],row.specialCounts[0],row.specialSimulationCounts[0])}</AppText>}
+    </View>
+  );
+}
+
 export default function PredictionScreen({ route, navigation }) {
   const { gameId } = route.params;
   const game = GAMES[gameId];
@@ -77,7 +95,7 @@ export default function PredictionScreen({ route, navigation }) {
             <Card key={p.id} style={{ marginTop: 12, ...(p.sourceSets ? { borderLeftWidth: 4, borderLeftColor: game.color } : {}) }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <Pill label={p.modelName} color={game.color} />
-                <AppText weight="700" color={game.color}>Đồng thuận {pct(p.consensus)}</AppText>
+                <AppText weight="700" color={game.color}>{p.sourceSets ? 'Đồng thuận 6 bộ' : 'Đồng thuận'} {pct(p.consensus)}</AppText>
               </View>
               <View style={{ alignItems: 'center', paddingVertical: 4 }}>
                 <NumberRow
@@ -92,15 +110,7 @@ export default function PredictionScreen({ route, navigation }) {
                   🟧 {game.special.label}
                 </AppText>
               ) : null}
-              {p.sourceSets ? (
-                <View style={{marginTop: 10}}>
-                  <AppText muted size={12}>Số lần xuất hiện trong {p.sourceSets} bộ, gồm {p.sourceSets - 6} bộ mô phỏng và 6 bộ cuối.</AppText>
-                  <AppText weight="700" size={13} style={{marginTop:6}}>
-                    {p.numbers.map((x,i) => String(x).padStart(2,'0') + ' × ' + p.counts[i]).join('   ·   ')}
-                  </AppText>
-                  {p.special.length > 0 && <AppText size={13}>Đặc biệt {p.special[0]} × {p.specialCounts[0]}</AppText>}
-                </View>
-              ) : null}
+              {p.sourceSets ? <AggregateDetails row={p} /> : null}
               {p.sims ? (
                 <AppText muted size={11} style={{ textAlign: 'center', marginTop: 8 }}>
                   🔁 {p.sims} lần mô phỏng • không biểu thị xác suất trúng

@@ -187,20 +187,41 @@ export function predictSimulated(gameId, draws, model, params, stat = {}, n = 10
   );
 }
 
-// Each simulation and each displayed base set contributes one vote per selected value.
+// Simulation votes are used only to fill vacant positions.
 function addVotes(pool, selection) {
   for (const [value, count] of Object.entries(selection.votes)) {
     pool[value] = (pool[value] || 0) + count;
   }
-  for (const value of selection.values) pool[value] = (pool[value] || 0) + 1;
 }
 
-function mostFrequent(pool, count) {
+function ranked(pool) {
   return Object.keys(pool)
     .map(Number)
-    .sort((a, b) => pool[b] - pool[a] || a - b)
-    .slice(0, count)
-    .sort((a, b) => a - b);
+    .sort((a, b) => pool[b] - pool[a] || a - b);
+}
+
+export function selectAggregate(displayedSets, simulations, count) {
+  const displayed = {};
+  for (const values of displayedSets) {
+    for (const x of new Set(values.map(Number))) displayed[x] = (displayed[x] || 0) + 1;
+  }
+  const selected = new Set(
+    ranked(displayed)
+      .filter((x) => displayed[x] >= 2)
+      .slice(0, count),
+  );
+  if (selected.size < count) {
+    for (const x of ranked(simulations)) {
+      selected.add(x);
+      if (selected.size === count) break;
+    }
+  }
+  const values = [...selected].sort((a, b) => a - b);
+  return {
+    values,
+    counts: values.map((x) => displayed[x] || 0),
+    simulationCounts: values.map((x) => simulations[x] || 0),
+  };
 }
 
 export function predictBatch(gameId, draws, params = {}, stats = {}, n = 100, streams = []) {
@@ -219,20 +240,36 @@ export function predictBatch(gameId, draws, params = {}, stats = {}, n = 100, st
       tally,
     ),
   );
-  const main = mostFrequent(tally.main, game.mainCount || game.sets);
-  const special = game.special ? mostFrequent(tally.special, game.special.count) : [];
-  const sourceSets = rows.length * (rounds + 1);
-  const counts = main.map((x) => tally.main[x]);
+  const {
+    values: main,
+    counts,
+    simulationCounts,
+  } = selectAggregate(
+    rows.map((p) => p.numbers),
+    tally.main,
+    game.mainCount || game.sets,
+  );
+  const extra =
+    game.special &&
+    selectAggregate(
+      rows.map((p) => p.special),
+      tally.special,
+      game.special.count,
+    );
+  const sourceSets = rows.length;
   rows.push({
     gameId,
     gameType: game.type,
     model: 'aggregate',
     modelName: MODEL_META.aggregate.name,
     numbers: game.type === 'digit3' ? main.map((x) => String(x).padStart(3, '0')) : main,
-    special,
+    special: extra?.values || [],
     sourceSets,
+    simulationSets: sourceSets * rounds,
+    simulationCounts,
     counts,
-    specialCounts: special.map((x) => tally.special[x]),
+    specialCounts: extra?.counts || [],
+    specialSimulationCounts: extra?.simulationCounts || [],
     consensus: counts.reduce((a, b) => a + b, 0) / (main.length * sourceSets),
     createdAt: new Date().toISOString(),
   });

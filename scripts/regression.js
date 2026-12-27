@@ -201,17 +201,19 @@ test('legacy arrays and paged storage round-trip without losing older pairs',asy
   await assert.rejects(readPredictions(store),/Thiếu/);
 });
 
-const { predictBatch } = loadModule(SRC + '/models/predict');
+const { predictBatch, selectAggregate } = loadModule(SRC + '/models/predict');
 const { summarizeStats } = loadModule(SRC + '/models/learning');
 const fixedStreams = () => MODEL_IDS.map(() => () => 0);
-test('all simulations and final sets count once, with independent special votes',()=>{
+test('keep simulations and final sets separate, with independent special votes',()=>{
   const rows = predictBatch('loto535',[],{}, {},100,fixedStreams());
   const aggregate=rows[6];
   assert.equal(aggregate.modelName,'Tổng hợp dự đoán');
   assert.deepEqual(aggregate.numbers,[1,2,3,4,5]);
-  assert.deepEqual(aggregate.counts,Array(5).fill(606));
+  assert.deepEqual(aggregate.counts,Array(5).fill(6));
   assert.deepEqual(aggregate.special,[1]);
-  assert.deepEqual(aggregate.specialCounts,[606]);
+  assert.deepEqual(aggregate.specialCounts,[6]);
+  assert.deepEqual(aggregate.specialSimulationCounts,[600]);
+  assert.deepEqual(aggregate.simulationCounts,Array(5).fill(600));
   assert.equal(aggregate.consensus,1);
   assert.equal(rows.some(row=>'votes' in row),false);
 });
@@ -219,7 +221,8 @@ test('3D counts triples, preserves leading zeros, and isolates each request',()=
   for (const game of ['max3d','max3dpro']) {
     const a=predictBatch(game,[],{}, {},3,fixedStreams())[6];
     assert.deepEqual(a.numbers,['000','001']);
-    assert.deepEqual(a.counts,[24,24]);
+    assert.deepEqual(a.counts,[6,6]);
+    assert.deepEqual(a.simulationCounts,[18,18]);
   }
 });
 test('all games rank the exact six simulation streams without rerunning them',()=>{
@@ -227,7 +230,7 @@ test('all games rank the exact six simulation streams without rerunning them',()
     const rows=predictBatch(g.id,[],{}, {},1,MODEL_IDS.map((_,i)=>seeded(i+42)));
     const counts={};
     // With one round each, the six displayed sets duplicate the six samples.
-    rows.slice(0,6).forEach(p=>p.numbers.forEach(x=>counts[x]=(counts[x]||0)+2));
+    rows.slice(0,6).forEach(p=>p.numbers.forEach(x=>counts[x]=(counts[x]||0)+1));
     const expected=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a-b)
       .slice(0,g.mainCount||g.sets).sort((a,b)=>a-b);
     assert.deepEqual(rows[6].numbers.map(String),expected);
@@ -247,4 +250,25 @@ test('score seven displayed rows only, keep legacy six and never train on raw vo
   assert.equal(compare(out.predictions).evaluatedCount,0);
   assert.throws(()=>compare([...saved.slice(0,6),...old]));
   assert.equal(compare(old).related.length,6);
+});
+test('repeated displayed values win even against overwhelming simulation votes',()=>{
+  const sets=[[11,20],[11,20],[11,30],[20,30],[40,41],[42,43]];
+  const result=selectAggregate(sets,{11:3,20:3,30:999,40:1000},2);
+  assert.deepEqual(result.values,[11,20]);
+  assert.deepEqual(result.counts,[3,3]);
+});
+test('fill exactly the missing slots, skipping simulation leaders already selected',()=>{
+  const sets=[[1,9],[2,9],[3,9],[4,8],[5,8],[6,7]];
+  const result=selectAggregate(sets,{9:900,8:500,10:490,6:400,7:390},4);
+  assert.deepEqual(result.values,[6,8,9,10]);
+  assert.deepEqual(result.counts,[1,2,3,0]);
+  assert.deepEqual(result.simulationCounts,[400,500,900,490]);
+});
+test('no repeated special value uses simulations alone',()=>{
+  const special=[[1],[2],[3],[4],[5],[6]];
+  assert.deepEqual(selectAggregate(special,{1:20,4:40,12:60},1).values,[12]);
+});
+test('tie among repeated triples uses numeric order without simulation influence',()=>{
+  const sets=[['000'],['005'],['007'],['000'],['005'],['007']];
+  assert.deepEqual(selectAggregate(sets,{0:10,5:20,7:80},2).values,[0,5]);
 });

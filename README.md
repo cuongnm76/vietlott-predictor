@@ -8,7 +8,7 @@
 
 1. Chọn **Cập nhật dữ liệu** ở Trang chủ khi có mạng. Dữ liệu lịch sử lấy từ [vietlott-data](https://github.com/vietvudanh/vietlott-data).
 2. Vào **Thống kê**, chọn giải và **Chạy backtest** để so sánh bảy phương pháp. Cần ít nhất 51 kỳ hợp lệ. Có thể dừng giữa chừng mà không làm thay đổi thống kê cá nhân.
-3. Tạo dự đoán để lưu 7 bộ số. **Tổng hợp dự đoán** chọn các số xuất hiện nhiều nhất trong tất cả lượt mô phỏng của 6 phương pháp và 6 bộ cuối cùng. Đồng thuận là tỉ lệ phiếu trung bình của các số chính được chọn qua các lượt mô phỏng.
+3. Tạo dự đoán để lưu 7 bộ số. **Tổng hợp dự đoán** ưu tiên các số có mặt trong ít nhất 2 trên 6 bộ hiển thị, theo số bộ chứa chúng từ nhiều đến ít. Nếu còn thiếu, ứng dụng lấy thêm các số xuất hiện nhiều nhất trong mô phỏng và bỏ qua số đã chọn. Khi bằng nhau, ưu tiên số nhỏ hơn.
 4. Tìm kiếm hoặc Điền chỉ điền biểu mẫu. Kiểm tra đúng kỳ rồi bấm **Lưu thủ công & so sánh**. Chỉ các bộ hiển thị của lượt gần nhất (7 bộ mới hoặc 6 bộ cũ) của giải đang chọn được chấm. Khi thay kết quả đã chấm, ứng dụng hỏi xác nhận. AI tính lại trọng số từ toàn bộ các bộ đã hiển thị có kết quả tương ứng của giải đó. Dữ liệu mô phỏng và backtest không tham gia học cá nhân.
 5. Trong **Cài đặt**, có thể đổi giao diện, số lượt mô phỏng, tham số hoặc đặt lại dữ liệu học.
 

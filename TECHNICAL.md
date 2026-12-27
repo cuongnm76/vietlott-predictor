@@ -6,11 +6,11 @@ Mỗi ô là số khớp trung bình mỗi kỳ, làm tròn đến ba chữ số
 
 | Giải | Kỳ nguồn | Khoảng chấm năm 2026 | E | NN | Tần suất | Markov | Bayes | Gap | Thích ứng | Tổng hợp |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Power 6/55 | 1440 | 05/05–22/12 | 0.655 | 0.790 | 0.680 | 0.660 | 0.660 | 0.730 | 0.540 | 0.670 |
-| Mega 6/45 | 1407 | 03/05–20/12 | 0.800 | 0.790 | 0.710 | 0.810 | 0.760 | 0.760 | 0.730 | 0.650 |
-| Loto 5/35 | 1084 | 03/11–22/12 | 0.798 | 0.790 | 0.810 | 0.930 | 0.820 | 0.870 | 0.820 | 0.930 |
-| Max 3D | 1174 | 04/05–21/12 | 0.040 | 0.010 | 0.030 | 0.030 | 0.030 | 0.020 | 0.020 | 0.040 |
-| Max 3D Pro | 821 | 05/05–22/12 | 0.040 | 0.040 | 0.040 | 0.010 | 0.040 | 0.010 | 0.050 | 0.030 |
+| Power 6/55 | 1440 | 05/05–22/12 | 0.655 | 0.790 | 0.680 | 0.660 | 0.660 | 0.730 | 0.540 | 0.710 |
+| Mega 6/45 | 1407 | 03/05–20/12 | 0.800 | 0.790 | 0.710 | 0.810 | 0.760 | 0.760 | 0.730 | 0.720 |
+| Loto 5/35 | 1084 | 03/11–22/12 | 0.798 | 0.790 | 0.810 | 0.930 | 0.820 | 0.870 | 0.820 | 0.900 |
+| Max 3D | 1174 | 04/05–21/12 | 0.040 | 0.010 | 0.030 | 0.030 | 0.030 | 0.020 | 0.020 | 0.060 |
+| Max 3D Pro | 821 | 05/05–22/12 | 0.040 | 0.040 | 0.040 | 0.010 | 0.040 | 0.010 | 0.050 | 0.040 |
 
 Markov khớp 93 số trong 100 kỳ Loto, cao hơn 79 của NN. Trên Power, cả sáu phương pháp còn lại đều thấp hơn NN. Với Max 3D, chỉ một số khớp thêm cũng làm trung bình tăng 0.010. Mẫu ngắn, một seed và nhiều phép so sánh khiến thứ hạng dễ thay đổi. Chưa có bằng chứng về lợi thế ổn định. Chỉ số này không đo mức trả thưởng, lợi nhuận hay xác suất trúng Jackpot.
 
@@ -37,7 +37,7 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 26 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 30 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
 Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
@@ -55,6 +55,8 @@ Khi mở ứng dụng hoặc đổi lịch sử, learnDisplayed tính lại đi�
 
 AsyncStorage đọc mảng cũ và chuyển sang từng trang 100 dòng khi ghi. Mọi trang và kết quả kỳ được ghi cùng một lệnh multiSet. Tránh cài lùi về 2.0.1 sau khi ghi vì bản đó chỉ đọc mảng.
 
-## Tổng hợp dự đoán 2.0.3
+## Tổng hợp dự đoán 2.0.4
 
-Với N lượt mỗi phương pháp, predictBatch cộng phiếu trên 6 × (N + 1) bộ của lần tạo hiện tại. Mỗi số nhận một phiếu mỗi lần xuất hiện, kể cả trong 6 bộ cuối. Chọn đủ số theo giải, ưu tiên giá trị nhỏ hơn khi bằng phiếu. Loto dùng bảng riêng cho số đặc biệt. Max 3D đếm nguyên bộ 000–999. Chỉ lưu số phiếu của các số được chọn. Kết quả tổng hợp có thống kê riêng và không tham gia ngược vào trọng số của Thích ứng. Dữ liệu cũ thiếu batchSize vẫn chấm 6 bộ. Lượt mới thiếu bất cứ bộ nào bị từ chối chấm.
+Mỗi giá trị nhận tối đa một phiếu từ mỗi bộ hiển thị. Chọn các giá trị có ít nhất hai phiếu, theo thứ tự giảm dần số phiếu. Chỉ khi còn chỗ mới lấy tiếp từ bảng đếm của 6 × N lượt mô phỏng trong lần tạo này, bỏ qua số đã có. Ở mỗi bước, nếu bằng phiếu thì ưu tiên giá trị nhỏ hơn. Sắp tăng dần sau khi chọn. Đồng thuận của bộ tổng hợp là trung bình tỉ lệ xuất hiện trong 6 bộ hiển thị của các số chính được chọn.
+
+Loto áp dụng quy tắc riêng cho nhóm chính và số đặc biệt. Max 3D đếm nguyên bộ 000–999. Kết quả tổng hợp có thống kê riêng và không tham gia ngược vào trọng số của Thích ứng. Dữ liệu cũ thiếu batchSize vẫn chấm 6 bộ. Lượt mới thiếu bất cứ bộ nào bị từ chối chấm.
