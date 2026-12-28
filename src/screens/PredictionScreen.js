@@ -1,3 +1,4 @@
+import { lotoLabel } from '../data/loto';
 import React, { useState, useLayoutEffect } from 'react';
 import { View, ScrollView, Text, Alert } from 'react-native';
 import { useApp } from '../context/AppContext';
@@ -71,6 +72,11 @@ export default function PredictionScreen({ route, navigation }) {
         <AppText muted size={12} style={{ marginTop: 2 }}>
           {game.desc} • {drawCount} kỳ dữ liệu
         </AppText>
+        {gameId === 'loto535' && (
+          <AppText weight="700" color={game.color} style={{marginTop:8}}>
+            {results ? 'Đã dự đoán kỳ ' + lotoLabel(results[0].target) : 'Trước 13h → kỳ 13h · Từ 13h → kỳ 21h · Từ 21h → 13h ngày mai'} (giờ Việt Nam)
+          </AppText>
+        )}
         {drawCount === 0 ? (
           <View style={{ backgroundColor: theme.warning + '22', borderRadius: 10, padding: 10, marginTop: 10 }}>
             <AppText size={12} color={theme.warning}>

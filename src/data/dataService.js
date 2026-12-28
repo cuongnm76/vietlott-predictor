@@ -56,7 +56,7 @@ export async function getDraws(gameId) {
 //  - tìm kỳ trùng đúng ngày đã chọn (found)
 //  - nếu không có, tìm kỳ có ngày GẦN NHẤT với ngày đã chọn (nearest)
 // Trả về { found, nearest, exactMatch, total, latestDate, earliestDate }
-export async function fetchResultByDate(gameId, dateISO) {
+export async function fetchResultByDate(gameId, dateISO, hour) {
   const game = GAMES[gameId];
   const url = `${DATA_BASE_URL}/${game.file}`;
   const text = await fetchText(url);
@@ -66,7 +66,7 @@ export async function fetchResultByDate(gameId, dateISO) {
   let nearest = null;
   let bestDiff = Infinity;
   for (const d of draws) {
-    if (d.date === dateISO) found = d;
+    if (d.date === dateISO && (gameId !== 'loto535' || d.hour === hour)) found = d;
     const t = new Date(d.date + 'T00:00:00').getTime();
     if (!isNaN(t)) {
       const diff = Math.abs(t - target);
@@ -79,7 +79,7 @@ export async function fetchResultByDate(gameId, dateISO) {
   }
   return {
     found,
-    extras: draws.filter(d => d.date === dateISO && d !== found),
+    extras: [],
     nearest,
     exactMatch: !!found,
     total: draws.length,
@@ -89,17 +89,18 @@ export async function fetchResultByDate(gameId, dateISO) {
 }
 
 // Khóa nhận dạng 1 kỳ theo nội dung (ngày + bộ số) -> Lotto 2 kỳ/ngày vẫn giữ cả hai
-export async function findResultByDate(gameId, dateISO) {
+export async function findResultByDate(gameId, dateISO, hour) {
+  if (gameId === 'loto535' && ![13,21].includes(hour)) throw new Error('Chọn kỳ 13h hoặc 21h');
   let latestDate = null;
   let note = null; // thông tin gỡ lỗi khi không tìm thấy (hiện cho người dùng)
   // 1) Nguồn ưu tiên: minhchinh.com
   try {
-    const mc = await getMinhChinhResult(gameId, dateISO);
+    const mc = await getMinhChinhResult(gameId, dateISO, hour);
     if (mc) {
       latestDate = mc.latestDate || latestDate;
       if (mc.error) note = mc.error;
       const found = normalizeDraw(GAMES[gameId],mc.found);
-      if (found && found.date === dateISO && (!found.all || found.all.length === 20)) {
+      if (found && found.date === dateISO && (gameId !== 'loto535' || found.hour === hour) && (!found.all || found.all.length === 20)) {
         const extras = mergeDraws(gameId,mc.extras || []).filter(d => d.date === dateISO);
         return { found, extras, source: 'minhchinh.com', latestDate };
       }
@@ -109,7 +110,7 @@ export async function findResultByDate(gameId, dateISO) {
   }
   // 2) Dự phòng: dữ liệu GitHub (vietlott-data)
   try {
-    const gh = await fetchResultByDate(gameId, dateISO);
+    const gh = await fetchResultByDate(gameId, dateISO, hour);
     if (!latestDate) latestDate = gh.latestDate || null;
     if (gh.found) {
       return { found: gh.found, extras: gh.extras, source: 'vietlott-data', latestDate };

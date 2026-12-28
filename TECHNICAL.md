@@ -30,16 +30,16 @@ npm run benchmark -- "$dir"
 
 ## Luồng xử lý
 
-- **Nguồn và chuẩn hóa**. dataService ghép dữ liệu từ JSONL, Minh Chính và bộ nhớ cục bộ. parser loại dòng JSON hỏng, ngày sai lịch, số ngoài miền và số chính trùng. Mỗi giải có một kỳ mỗi ngày trừ Loto, dùng ngày và mã kỳ số để phân biệt và sắp thứ tự. Bản ghi Loto thiếu mã dùng bộ số để ghép và bị loại khỏi backtest. Dữ liệu Power giữ số phụ khi có. Max 3D giữ số 0 đầu và cần đủ 2 + 4 + 6 + 8 bộ trong backtest.
+- **Nguồn và chuẩn hóa**. dataService ghép dữ liệu từ JSONL, Minh Chính và bộ nhớ cục bộ. parser loại dòng JSON hỏng, ngày sai lịch, số ngoài miền và số chính trùng. Mỗi giải có một kỳ mỗi ngày trừ Loto, dùng ngày và giờ quay để phân biệt và sắp thứ tự. Bản ghi Loto thiếu cả giờ và mã kỳ dùng bộ số để ghép và bị loại khỏi backtest. Dữ liệu Power giữ số phụ khi có. Max 3D giữ số 0 đầu và cần đủ 2 + 4 + 6 + 8 bộ trong backtest.
 - **Tính điểm**. scoring tính tần suất, chuyển tiếp Markov, hậu nghiệm Dirichlet có suy giảm và điểm khoảng cách. predict dùng cùng quy trình cho số chính, số đặc biệt và miền 000–999. Thích ứng kết hợp bốn bảng điểm đã chuẩn hóa và một thành phần ngẫu nhiên. Mỗi lượt lấy mẫu theo trọng số không hoàn lại, sau đó xếp theo phiếu. NN lấy mẫu đều. Điểm hòa được phân xử bằng số giả ngẫu nhiên.
 - **Kiểm chứng**. backtest cung cấp startBacktest trả về hàm chạy từng kỳ cho giao diện và backtest chạy đồng bộ cho CLI. Mặc định warmup 50, limit 100, seed 42, sims 100. Tại kỳ i, mỗi mô hình chỉ thấy các kỳ trước i. Mỗi mô hình có luồng số giả ngẫu nhiên riêng. Thống kê khởi tạo trống, không dùng cài đặt hay trọng số cá nhân. Sau khi sinh cả bảy dự đoán, learning chấm và cập nhật trọng số cho kỳ sau. Giải dạng số còn thử các tham số lân cận trên tối đa 150 kỳ trước để khớp số chính của kỳ vừa chấm. BacktestCard chạy từng bước và hủy bộ hẹn giờ khi rời màn hình.
 - **Đo lường**. Power và Mega đếm giao hai tập số chính, E = 36/55 hoặc 36/45. Loto chấm riêng số đặc biệt, E = 25/35 + 1/12. Max 3D đếm bao nhiêu trong hai bộ dự đoán có mặt ở bất kỳ hạng nào, mỗi bộ tính một lần, E = 2 × số bộ phân biệt thực tế / 1000. Giao diện hiển thị chênh lệch trung bình so với NN trên cùng các kỳ.
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 30 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 38 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
-Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest dùng mã kỳ để xếp hai kỳ Loto. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
+Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest xếp kỳ 13h trước kỳ 21h. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
 ## Nâng cấp tại chỗ
 
@@ -60,3 +60,9 @@ AsyncStorage đọc mảng cũ và chuyển sang từng trang 100 dòng khi ghi.
 Mỗi giá trị nhận tối đa một phiếu từ mỗi bộ hiển thị. Chọn các giá trị có ít nhất hai phiếu, theo thứ tự giảm dần số phiếu. Chỉ khi còn chỗ mới lấy tiếp từ bảng đếm của 6 × N lượt mô phỏng trong lần tạo này, bỏ qua số đã có. Ở mỗi bước, nếu bằng phiếu thì ưu tiên giá trị nhỏ hơn. Sắp tăng dần sau khi chọn. Đồng thuận của bộ tổng hợp là trung bình tỉ lệ xuất hiện trong 6 bộ hiển thị của các số chính được chọn.
 
 Loto áp dụng quy tắc riêng cho nhóm chính và số đặc biệt. Max 3D đếm nguyên bộ 000–999. Kết quả tổng hợp có thống kê riêng và không tham gia ngược vào trọng số của Thích ứng. Dữ liệu cũ thiếu batchSize vẫn chấm 6 bộ. Lượt mới thiếu bất cứ bộ nào bị từ chối chấm.
+
+## Loto 5/35 từ 2.0.5
+
+Thời điểm bắt đầu tạo lượt (batch) được chuyển sang UTC+7 để gắn ngày và giờ đích. Các mốc chuyển kỳ là 13:00 và 21:00, kể cả khi sang tháng hoặc năm mới. Khi tạo dự đoán, không dùng kết quả của chính kỳ đích hoặc các kỳ sau. Tra cứu và chấm theo ngày cùng giờ. Nếu thiếu dữ liệu, không dùng kết quả của giờ còn lại.
+
+Minh Chính cung cấp giờ trực tiếp. Với JSONL vietlott-data không có giờ, mã kỳ lẻ tương ứng 13h, chẵn tương ứng 21h theo lịch sử đã kiểm tra. Nếu lịch quay hoặc quy tắc đánh số thay đổi, cần kiểm tra lại ánh xạ. Dự đoán cũ chưa chấm dùng thời điểm tạo lượt. Kết quả đã chấm thiếu giờ được giữ nguyên, không tự ghép lại. Hai kỳ có chung thống kê học Loto nhưng mỗi lượt được chấm theo kỳ riêng.

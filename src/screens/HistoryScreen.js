@@ -1,3 +1,4 @@
+import { lotoLabel, lotoTarget } from '../data/loto';
 import React, { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, Text, Alert } from 'react-native';
 import { useApp } from '../context/AppContext';
@@ -72,6 +73,9 @@ export default function HistoryScreen() {
                   </TouchableOpacity>
                 </View>
 
+                {p.gameId === 'loto535' && <AppText size={13} weight="700" style={{marginBottom:6}}>
+                  Kỳ dự đoán • {lotoLabel(lotoTarget(p))}
+                </AppText>}
                 <NumberRow
                   numbers={p.numbers}
                   special={p.special}
@@ -101,7 +105,7 @@ export default function HistoryScreen() {
                 </View>
                 {p.result ? (
                   <AppText muted size={11} style={{ marginTop: 4 }}>
-                    KQ ngày {formatDateVN(p.result.date)}
+                    KQ {p.result.hour ? lotoLabel(p.result) : formatDateVN(p.result.date)}
                   </AppText>
                 ) : null}
               </Card>

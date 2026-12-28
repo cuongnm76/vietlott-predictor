@@ -1,3 +1,4 @@
+import { lotoTarget, sameSlot } from '../data/loto';
 import { GAMES, MODEL_IDS, RESULT_IDS } from '../constants';
 import { evaluatePrediction, ensure, applyEval } from './learning';
 import { DEFAULT_ADAPTIVE_WEIGHTS } from './predict';
@@ -5,6 +6,7 @@ import { DEFAULT_ADAPTIVE_WEIGHTS } from './predict';
 export function drawKey(draw) {
   return JSON.stringify([
     draw.date,
+    draw.hour,
     draw.main || draw.numbers || draw.special,
     draw.special || [],
     draw.all || null,
@@ -22,8 +24,13 @@ function displayed(p) {
   );
 }
 
-export function latestBatch(gameId, predictions) {
-  const rows = predictions.filter((p) => p.gameId === gameId && displayed(p));
+export function latestBatch(gameId, predictions, slot) {
+  const rows = predictions.filter(
+    (p) =>
+      p.gameId === gameId &&
+      displayed(p) &&
+      (gameId !== 'loto535' || !slot || sameSlot(lotoTarget(p), slot)),
+  );
   if (!rows.length) return [];
   const latest = rows.reduce((id, p) => Math.max(id, p.batch), -Infinity);
   const group = rows.filter((p) => p.batch === latest);
@@ -40,7 +47,7 @@ function actualFor(p) {
   if (!r?.date || !Array.isArray(r.numbers)) return null;
   return GAMES[p.gameId].type === 'digit3'
     ? { date: r.date, special: r.special || r.numbers, all: r.all }
-    : { date: r.date, main: r.numbers, special: r.special || [] };
+    : { date: r.date, hour: r.hour, main: r.numbers, special: r.special || [] };
 }
 
 // Personal training never calls predict, simulation, grid search or backtest.
@@ -79,7 +86,8 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
 }
 
 export function compareResult(gameId, actual, predictions, learningRate = 0.3, replace = false) {
-  const group = latestBatch(gameId, predictions);
+  if (gameId === 'loto535' && ![13, 21].includes(actual.hour)) throw new Error('Thiếu giờ quay Loto');
+  const group = latestBatch(gameId, predictions, actual);
   if (!group.length) throw new Error('Cần tạo một lượt dự đoán đầy đủ cho giải này.');
   const key = drawKey(actual);
   const prior = group.filter((p) => p.result);
@@ -97,6 +105,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
           excluded: false,
           result: {
             date: actual.date,
+            ...(gameId === 'loto535' ? { hour: actual.hour } : {}),
             numbers: actual.main || actual.special,
             special: actual.special,
             all: actual.all || null,
@@ -108,7 +117,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
   return {
     predictions: updated,
     stats: learnDisplayed(updated, learningRate),
-    related: latestBatch(gameId, updated),
+    related: latestBatch(gameId, updated, actual),
     evaluatedCount: unchanged ? 0 : group.length,
   };
 }

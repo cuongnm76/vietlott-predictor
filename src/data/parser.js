@@ -83,11 +83,22 @@ export function normalizeDraw(game, rec) {
   if (special.some((n) => n < game.special.min || n > game.special.max)) return null;
   const bonus = raw.length > size ? Number(raw[size]) : null;
   if (bonus != null && (bonus < 1 || bonus > game.mainMax || main.includes(bonus))) return null;
-  return { date, id, main, special, bonus };
+  const draw = { date, id, main, special, bonus };
+  if (game.id === 'loto535') {
+    if (rec.hour != null && ![13, 21].includes(rec.hour)) return null;
+    // vietlott-data starts each date with an odd issue, followed by an even issue.
+    if (rec.hour != null) draw.hour = rec.hour;
+    else if (/^\d+$/.test(id) && Number(id) > 0) draw.hour = Number(id) % 2 ? 13 : 21;
+  }
+  return draw;
 }
 
 export function compareDraws(a, b) {
-  return a.date.localeCompare(b.date) || (Number(a.id) || 0) - (Number(b.id) || 0);
+  return (
+    a.date.localeCompare(b.date) ||
+    (a.hour || 0) - (b.hour || 0) ||
+    (Number(a.id) || 0) - (Number(b.id) || 0)
+  );
 }
 
 export function mergeDraws(gameId, records) {
@@ -99,11 +110,19 @@ export function mergeDraws(gameId, records) {
     if (gameId === 'loto535') {
       const signature = (x) => x.date + '/' + x.main.join(',') + '/' + x.special;
       const fallback = signature(d);
-      if (/^\d+$/.test(d.id)) {
+      if (d.hour) {
         map.delete(fallback);
-        key += '#' + Number(d.id);
+        key += '#' + d.hour;
+        const prior = map.get(key);
+        if (prior && /^\d+$/.test(prior.id) && !/^\d+$/.test(d.id)) d.id = prior.id;
       } else {
-        if ([...map.values()].some((x) => signature(x) === fallback)) continue;
+        if (
+          [13, 21].some((h) => {
+            const known = map.get(key + '#' + h);
+            return known && signature(known) === fallback;
+          })
+        )
+          continue;
         key = fallback;
       }
     }

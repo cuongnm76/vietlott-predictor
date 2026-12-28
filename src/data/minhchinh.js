@@ -7,7 +7,7 @@ import { GAMES } from '../constants';
 const LIVE_PATH = {
   power655: 'truc-tiep-xo-so-tu-chon-power-655',
   mega645: 'truc-tiep-xo-so-tu-chon-mega-645',
-  lotto535: 'truc-tiep-xo-so-tu-chon-lotto-535',
+  loto535: 'truc-tiep-xo-so-tu-chon-lotto-535',
   max3d: 'truc-tiep-xo-so-tu-chon-max-3d',
   max3dpro: 'truc-tiep-xo-so-tu-chon-max3d-pro',
 };
@@ -16,7 +16,7 @@ const LIVE_PATH = {
 const SLUG = {
   power655: 'power-655',
   mega645: 'mega-645',
-  lotto535: 'lotto-535',
+  loto535: 'lotto-535',
   max3d: 'max-3d',
   max3dpro: 'max3d-pro',
 };
@@ -52,7 +52,7 @@ function stripTags(html) {
 //   không phụ thuộc chữ có dấu (đã chuẩn hóa Unicode NFC để tránh lệch tổ hợp dấu).
 export function parseStandardTable(text, game) {
   const norm = (text || '').normalize('NFC');
-  const isLotto = game.id === 'lotto535';
+  const isLotto = game.id === 'loto535';
   let region;
   if (isLotto) {
     region = norm;
@@ -65,7 +65,7 @@ export function parseStandardTable(text, game) {
 
   const out = [];
   const dateRe = isLotto
-    ? /(\d{2})\/(\d{2})\/(\d{2})\s+(\d{1,2})h/g
+    ? /(\d{2})\/(\d{2})\/(\d{4}|\d{2})\s+(13|21)\s*(?:h(?:00)?|:00)/gi
     : /(\d{2})\/(\d{2})\/(\d{4})/g;
   let m;
   while ((m = dateRe.exec(region))) {
@@ -85,10 +85,9 @@ export function parseStandardTable(text, game) {
       if (!isNaN(sp) && sp >= game.special.min && sp <= game.special.max) special = [sp];
     }
     const date = `${yyyy}-${mm}-${dd}`;
-    // dedupe theo ngày + bộ số -> Lotto 5/35 (2 kỳ/ngày) giữ cả hai kỳ vì số khác nhau
-    const key = date + "|" + main.join("-") + "|" + special;
-    if (!out.find((o) => o.date + '|' + o.main.join("-") + "|" + o.special === key)) {
-      out.push({ date, id: 'mc', main, special });
+    const hour = isLotto ? Number(m[4]) : undefined;
+    if (!out.some(o => o.date === date && o.hour === hour)) {
+      out.push({ date, id:'mc', main, special, hour });
     }
   }
   return out;
@@ -148,7 +147,7 @@ export function extract3DDate(text) {
 }
 
 // Lấy kết quả 1 giải theo ngày. Trả về { found, latestDate }.
-export async function getMinhChinhResult(gameId, dateISO) {
+export async function getMinhChinhResult(gameId, dateISO, hour) {
   const game = GAMES[gameId];
   const [yyyy, mm, dd] = dateISO.split('-');
 
@@ -188,20 +187,20 @@ export async function getMinhChinhResult(gameId, dateISO) {
   } catch (e) {
     error = 'Lỗi tải trang trực tiếp: ' + (e && e.message ? e.message : e);
   }
-  let matches = rows.filter((r) => r.date === dateISO);
+  let matches = rows.filter((r) => r.date === dateISO && (gameId !== 'loto535' || r.hour === hour));
   if (matches.length === 0) {
     try {
       const rows2 = parseStandardTable(stripTags(await fetchHtml(dateUrl(gameId, dd, mm, yyyy))), game);
       if (rows2.length) {
         rows = rows2;
-        matches = rows2.filter((r) => r.date === dateISO);
+        matches = rows2.filter((r) => r.date === dateISO && (gameId !== 'loto535' || r.hour === hour));
       }
     } catch (e) {
       if (!error) error = 'Lỗi tải trang theo ngày: ' + (e && e.message ? e.message : e);
     }
   }
-  const found = matches[0] || null; // Lotto 5/35: kỳ 21h (liệt kê trước)
-  const extras = matches.slice(1); // Lotto 5/35: kỳ 13h (lưu kèm)
+  const found = matches[0] || null;
+  const extras = matches.slice(1);
   const latestDate = rows.length ? rows.map((r) => r.date).sort().slice(-1)[0] : null;
   return { found, extras, latestDate, error: found ? null : error };
 }

@@ -28,7 +28,7 @@ export function startBacktest(
   )
     throw new Error('Cấu hình không hợp lệ');
   const draws = mergeDraws(gameId, records).filter((d) =>
-    game.type === 'digit3' ? d.all.length === 20 : gameId !== 'loto535' || /^\d+$/.test(d.id),
+    game.type === 'digit3' ? d.all.length === 20 : gameId !== 'loto535' || [13,21].includes(d.hour),
   );
   const first = Math.max(warmup, draws.length - limit);
   if (first >= draws.length) throw new Error('Cần ít nhất ' + (warmup + 1) + ' kỳ hợp lệ');

@@ -10,7 +10,7 @@ function loadModule(absPath) {
   let text = fs.readFileSync(resolved, 'utf8');
 
   const names = new Set();
-  const re = /export\s+(?:function|const|let|var|class)\s+([A-Za-z0-9_]+)/g;
+  const re = /export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_]+)/g;
   let m;
   while ((m = re.exec(text))) names.add(m[1]);
 

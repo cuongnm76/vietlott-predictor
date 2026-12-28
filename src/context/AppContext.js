@@ -1,3 +1,4 @@
+import { nextLotoDraw, beforeLotoTarget } from '../data/loto';
 import { readPredictions, predictionEntries } from '../storage/predictions';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { migrateStorage } from '../storage/migrate';
@@ -124,9 +125,11 @@ export function AppProvider({ children }) {
     (gameId) => {
       const draws = drawsByGame[gameId] || [];
       const batch = Date.now();
+      const target = gameId === 'loto535' ? nextLotoDraw(batch) : undefined;
       const n = settings.simulations || SIM_RANGE.default;
-      const rows = predictBatch(gameId,draws,settings.params,modelStats[gameId],n);
-      return rows.map(pred => ({...pred,id:newId(),batch,batchSize:rows.length}));
+      const history = target ? draws.filter(d => beforeLotoTarget(d,target)) : draws;
+      const rows = predictBatch(gameId,history,settings.params,modelStats[gameId],n);
+      return rows.map(pred => ({...pred,id:newId(),batch,...(target ? {target} : {}),batchSize:rows.length}));
     },
     [drawsByGame, modelStats, settings]
   );

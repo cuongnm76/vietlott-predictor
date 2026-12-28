@@ -272,3 +272,86 @@ test('tie among repeated triples uses numeric order without simulation influence
   const sets=[['000'],['005'],['007'],['000'],['005'],['007']];
   assert.deepEqual(selectAggregate(sets,{0:10,5:20,7:80},2).values,[0,5]);
 });
+
+const {nextLotoDraw,lotoTarget}=loadModule(SRC+'/data/loto');
+const {RESULT_IDS}=loadModule(SRC+'/constants');
+const lotoDate='2026-12-31';
+const noon={date:lotoDate,hour:13,main:[1,2,3,4,5],special:[1]};
+const night={...noon,hour:21};
+const lotoBatch=(time, legacy=false)=>{
+  const ms=Date.parse(lotoDate+'T'+time+'+07:00');
+  return RESULT_IDS.map(model=>({
+    model,gameId:'loto535',id:time+model,batch:ms,batchSize:7,saved:true,displayed:true,
+    numbers:noon.main,special:noon.special,...(legacy?{}:{target:nextLotoDraw(ms)})
+  }));
+};
+test('Vietnam 13h and 21h boundaries including year rollover',()=>{
+  for(const [time,day,hour] of [['00:00',lotoDate,13],['12:59:59',lotoDate,13],
+    ['13:00',lotoDate,21],['20:59:59',lotoDate,21],['21:00','2027-01-01',13],['23:59','2027-01-01',13]]){
+    assert.deepEqual(lotoBatch(time)[0].target,{date:day,hour});
+  }
+});
+test('Loto: score only the latest seven of each slot, in either order',()=>{
+  const rows=[...lotoBatch('09:00'),...lotoBatch('12:00'),...lotoBatch('13:00'),...lotoBatch('21:00')];
+  for(const [a,b] of [[night,noon],[noon,night]]){
+    const first=compareResult('loto535',a,rows);
+    assert.equal(first.evaluatedCount,7);
+    assert.ok(first.related.every(p=>p.target.hour===a.hour && p.result.hour===a.hour));
+    const second=compareResult('loto535',b,JSON.parse(JSON.stringify(first.predictions)));
+    assert.equal(second.stats.loto535.adaptive.samples,14);
+    assert.equal(second.predictions.filter(p=>p.result).length,14);
+    assert.ok(second.predictions.filter(p=>p.result).every(p=>/^(12|13):/.test(p.id)));
+    assert.equal(compareResult('loto535',a,second.predictions).evaluatedCount,0);
+    const fixed=compareResult('loto535',{...a,special:[9]},second.predictions,0.3,true);
+    assert.deepEqual(latestBatch('loto535',fixed.predictions,b),second.related);
+  }
+});
+test('Loto: never score a different hour or date, even when replacing',()=>{
+  const rows=lotoBatch('14:20');
+  for(const d of [noon,{...night,date:'2027-01-01'},{...night,hour:undefined}])
+    assert.throws(()=>compareResult('loto535',d,rows,0.3,true));
+});
+test('legacy unscored batch uses creation time, historical results keep unknown hour',()=>{
+  const rows=lotoBatch('15:15',true);
+  assert.equal(latestBatch('loto535',rows,night).length,7);
+  assert.equal(lotoTarget({...rows[0],result:{date:lotoDate}}),null);
+});
+test('Loto: identical numbers stay separate, correction retains issue ID',()=>{
+  const rows=mergeDraws('loto535',[{...night,id:'manual'},{...noon,id:'manual'},
+    {date:lotoDate,result,id:'01111'},{date:lotoDate,result,id:'01112'},{...noon,id:'manual',special:[12]}]);
+  assert.deepEqual(rows.map(d=>[d.hour,d.id,d.special[0]]),[[13,'01111',12],[21,'01112',6]]);
+  assert.equal(normalizeDraw(GAMES.loto535,{...night,hour:15}),null);
+});
+test('Minh Chinh parses both hours even with identical results in reverse order',()=>{
+  const {parseStandardTable}=loadModule(SRC+'/data/minhchinh');
+  const rows=parseStandardTable('31/12/26 21h 01 02 03 04 05 01 31/12/2026 13:00 01 02 03 04 05 01',GAMES.loto535);
+  assert.deepEqual(rows.map(d=>d.hour),[21,13]);
+  assert.deepEqual(rows.map(d=>d.main),[night.main,noon.main]);
+});
+test('Minh Chinh lookup asks for loto535 and selects the requested time only',async()=>{
+  const {getMinhChinhResult}=loadModule(SRC+'/data/minhchinh');
+  const original=global.fetch;
+  const urls=[];
+  try {
+    global.fetch=async url=>{
+      urls.push(url);
+      return {ok:true,text:async()=> '31/12/26 21h 01 02 03 04 05 12 31/12/26 13h 01 02 03 04 05 06'};
+    };
+    for(const h of [13,21]){
+      const {found}=await getMinhChinhResult('loto535',lotoDate,h);
+      assert.equal(found.hour,h);
+      assert.equal(found.special[0],h===13?6:12);
+    }
+    assert.ok(urls.every(url=>url.includes('lotto-535')));
+    global.fetch=async()=>({ok:true,text:async()=> '31/12/26 13h 01 02 03 04 05 06'});
+    assert.equal((await getMinhChinhResult('loto535',lotoDate,21)).found,null);
+  } finally { global.fetch=original; }
+});
+test('evening prediction may see noon but never the target or a later draw',()=>{
+  const {beforeLotoTarget}=loadModule(SRC+'/data/loto');
+  assert.ok(beforeLotoTarget(noon,night));
+  assert.ok(!beforeLotoTarget(night,night));
+  assert.ok(!beforeLotoTarget(noon,noon));
+  assert.ok(!beforeLotoTarget({...noon,hour:undefined},night));
+  assert.ok(!beforeLotoTarget({...noon,date:'2027-01-01'},night));
+});

@@ -14,6 +14,10 @@
 
 Cài APK đè lên bản cũ và chọn **Cập nhật**. Không gỡ ứng dụng hoặc xóa dữ liệu. Lần đầu mở, ứng dụng sao chép dữ liệu v1 (gồm thống kê, trọng số, tham số học, lịch sử, cài đặt và kết quả) vào vùng v2 và giữ nguyên bản gốc. Các mục v2 đã có được ưu tiên. Nếu Android báo chữ ký khác, dừng cài đặt và giữ bản cũ. Backtest luôn chạy độc lập với thống kê đã chuyển.
 
+## Loto 5/35
+
+Ứng dụng gắn cả 7 bộ vào cùng kỳ theo giờ Việt Nam. Trước 13h là kỳ 13h hôm nay, từ 13h đến trước 21h là kỳ 21h hôm nay, từ 21h là kỳ 13h ngày mai. Trong **Nhập kết quả**, chọn ngày và **Kỳ 13h** hoặc **Kỳ 21h** trước khi tìm hoặc điền. Đổi kỳ sẽ xóa các ô đang nhập. Chỉ lượt gần nhất của đúng ngày và giờ được chấm. Có thể chấm bù kỳ 13h dù đã tạo dự đoán 21h.
+
 ## Phát triển
 
 Dùng Node.js 20 trở lên và npm. Cần Android SDK để chạy trên thiết bị hoặc máy ảo.
