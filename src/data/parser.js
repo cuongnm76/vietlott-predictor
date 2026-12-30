@@ -1,4 +1,5 @@
 // Phân tích dữ liệu .jsonl từ kho vietlott-data và chuẩn hóa
+import { normalizeXsmb } from './xsmb';
 import { GAMES } from '../constants';
 
 // Tách từng dòng JSON
@@ -40,6 +41,7 @@ export function normalizeDraw(game, rec) {
   )
     return null;
   const id = String(rec.id ?? '').trim();
+  if (game.type === 'xsmb') return normalizeXsmb(game,rec,date,id);
   const valid = (x) => ['number', 'string'].includes(typeof x) && /^\d{1,3}$/.test(String(x).trim());
   if (game.type === 'digit3') {
     const prizes = {};

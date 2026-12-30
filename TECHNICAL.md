@@ -1,4 +1,4 @@
-# Kiểm chứng phiên bản 2.0
+# Kiểm chứng phiên bản 2.1
 
 ## Kết quả thực nghiệm
 
@@ -11,6 +11,8 @@ Mỗi ô là số khớp trung bình mỗi kỳ, làm tròn đến ba chữ số
 | Loto 5/35 | 1084 | 03/11–22/12 | 0.798 | 0.790 | 0.810 | 0.930 | 0.820 | 0.870 | 0.820 | 0.900 |
 | Max 3D | 1174 | 04/05–21/12 | 0.040 | 0.010 | 0.030 | 0.030 | 0.030 | 0.020 | 0.020 | 0.060 |
 | Max 3D Pro | 821 | 05/05–22/12 | 0.040 | 0.040 | 0.040 | 0.010 | 0.040 | 0.010 | 0.050 | 0.040 |
+| Lô MB | 722 | 21/09–29/12 | 0.239 | 0.280 | 0.280 | 0.170 | 0.230 | 0.230 | 0.320 | 0.250 |
+| Đề MB | 722 | 21/09–29/12 | 0.010 | 0.020 | 0.000 | 0.020 | 0.000 | 0.000 | 0.000 | 0.000 |
 
 Markov khớp 93 số trong 100 kỳ Loto, cao hơn 79 của NN. Trên Power, cả sáu phương pháp còn lại đều thấp hơn NN. Với Max 3D, chỉ một số khớp thêm cũng làm trung bình tăng 0.010. Mẫu ngắn, một seed và nhiều phép so sánh khiến thứ hạng dễ thay đổi. Chưa có bằng chứng về lợi thế ổn định. Chỉ số này không đo mức trả thưởng, lợi nhuận hay xác suất trúng Jackpot.
 
@@ -37,7 +39,7 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 38 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên năm giải và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 46 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên bảy loại dự đoán và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
 Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest xếp kỳ 13h trước kỳ 21h. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
@@ -66,3 +68,9 @@ Loto áp dụng quy tắc riêng cho nhóm chính và số đặc biệt. Max 3D
 Thời điểm bắt đầu tạo lượt (batch) được chuyển sang UTC+7 để gắn ngày và giờ đích. Các mốc chuyển kỳ là 13:00 và 21:00, kể cả khi sang tháng hoặc năm mới. Khi tạo dự đoán, không dùng kết quả của chính kỳ đích hoặc các kỳ sau. Tra cứu và chấm theo ngày cùng giờ. Nếu thiếu dữ liệu, không dùng kết quả của giờ còn lại.
 
 Minh Chính cung cấp giờ trực tiếp. Với JSONL vietlott-data không có giờ, mã kỳ lẻ tương ứng 13h, chẵn tương ứng 21h theo lịch sử đã kiểm tra. Nếu lịch quay hoặc quy tắc đánh số thay đổi, cần kiểm tra lại ánh xạ. Dự đoán cũ chưa chấm dùng thời điểm tạo lượt. Kết quả đã chấm thiếu giờ được giữ nguyên, không tự ghép lại. Hai kỳ có chung thống kê học Loto nhưng mỗi lượt được chấm theo kỳ riêng.
+
+## XSMB 2.1.0
+
+Hai nguồn CSV trên GitHub dùng cùng thứ tự 27 kết quả. Mỗi hàng được kiểm tra theo tiêu đề và độ dài tối đa. Khôi phục số 0 đầu theo độ dài 5, 4, 3 và 2 chữ số trước khi lấy đuôi. Dữ liệu kèm ứng dụng là 722 kỳ từ 30/12/2024 đến 29/12/2026 của khiemdoan, đối chiếu đủ cả 27 giá trị ở mỗi kỳ với daiduong-eth sau chuẩn hóa. Cả hai nguồn đều không có dòng cho 28–31/01/2025 và 16–19/02/2026. Không nội suy. Lệnh benchmark dùng bản kèm ứng dụng để tái lập hai dòng XSMB.
+
+Ứng dụng lọc lịch sử từ ngày tương ứng hai năm trước đến hôm nay theo UTC+7, ghép theo ngày. Dùng chung một lần tải cho Lô và Đề. Tra cứu chỉ điền kỳ đúng ngày. Bộ nhớ lịch sử dự đoán cá nhân không bị cắt theo cửa sổ này. Tần suất và mô phỏng giữ đủ các lần lặp. Đánh giá dùng biến khớp 0 hoặc 1, lưu riêng số lần xuất hiện. Mốc ngẫu nhiên lý thuyết là số đuôi phân biệt chia cho 100 ở mỗi kỳ. Đề có đúng một đuôi. Không suy ra khả năng sinh lời từ kết quả này.

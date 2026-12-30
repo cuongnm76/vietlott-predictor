@@ -4,7 +4,7 @@
 export const DATA_BASE_URL =
   'https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data';
 
-// Định nghĩa 4 (5) loại giải thưởng được hỗ trợ
+// Năm giải Vietlott và hai cách đối chiếu XSMB
 // type:
 //   'standard' -> chọn k số trong [min..max], có thể kèm số đặc biệt
 //   'digit3'   -> mỗi bộ gồm 3 chữ số (0-9), dự đoán "sets" bộ
@@ -74,6 +74,16 @@ export const GAMES = {
     digitsPerSet: 3,
     color: '#7C3AED',
     desc: '2 cặp 3 chữ số (0-9)',
+  },
+  xsmbLo: {
+    id:'xsmbLo', name:'Lô 2 số • Miền Bắc', short:'Lô MB', type:'xsmb',
+    mainMin:0, mainMax:99, mainCount:1, color:'#0F766E',
+    desc:'Đối chiếu 2 số cuối của cả 27 kết quả, tính cả số lặp',
+  },
+  xsmbDe: {
+    id:'xsmbDe', name:'Đề 2 số • Miền Bắc', short:'Đề MB', type:'xsmb',
+    mainMin:0, mainMax:99, mainCount:1, color:'#B45309',
+    desc:'Đối chiếu 2 số cuối giải đặc biệt',
   },
 };
 

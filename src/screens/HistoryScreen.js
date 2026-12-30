@@ -76,7 +76,7 @@ export default function HistoryScreen() {
                 {p.gameId === 'loto535' && <AppText size={13} weight="700" style={{marginBottom:6}}>
                   Kỳ dự đoán • {lotoLabel(lotoTarget(p))}
                 </AppText>}
-                <NumberRow
+                <NumberRow twoDigit={game.type === 'xsmb'}
                   numbers={p.numbers}
                   special={p.special}
                   digit3={p.gameType === 'digit3'}
@@ -95,7 +95,7 @@ export default function HistoryScreen() {
                       size={13}
                       color={p.result.hits > 0 ? theme.success : theme.textMuted}
                     >
-                      ✓ Trúng {p.result.hits}/{p.result.possible}
+                      ✓ {p.gameId === 'xsmbLo' ? 'Về ' + p.result.occurrences + ' lần' : 'Trúng ' + p.result.hits + '/' + p.result.possible}
                     </AppText>
                   ) : (
                     <AppText muted size={11}>

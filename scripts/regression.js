@@ -355,3 +355,64 @@ test('evening prediction may see noon but never the target or a later draw',()=>
   assert.ok(!beforeLotoTarget({...noon,hour:undefined},night));
   assert.ok(!beforeLotoTarget({...noon,date:'2027-01-01'},night));
 });
+
+const {xsmbWindow, xsmbRows, manualXsmb, downloadXsmb} = loadModule(SRC+'/data/xsmb');
+const {XSMB_SEED} = loadModule(SRC+'/data/xsmbSeed');
+const snapshot={start:'2024-12-30',end:'2026-12-29'};
+test('XSMB two-year calendar window in Vietnam, no future dates',()=>{
+  const window=xsmbWindow(Date.parse('2026-12-29T17:00:00Z'));
+  assert.deepEqual(window,{start:'2024-12-30',end:'2026-12-30'});
+  const rows=xsmbRows(XSMB_SEED,window);
+  assert.equal(rows.length,722);
+  assert.equal(new Set(rows.map(d=>d.date)).size,722);
+  assert.ok(rows.every(d=>d.prizes.length===27));
+  assert.equal(xsmbRows(XSMB_SEED,{start:snapshot.end,end:snapshot.end}).length,1);
+});
+test('XSMB extracts all 27 endings in order and only special for De',()=>{
+  const last=xsmbRows(XSMB_SEED,snapshot).at(-1);
+  const lo=normalizeDraw(GAMES.xsmbLo,last);
+  const de=normalizeDraw(GAMES.xsmbDe,last);
+  assert.deepEqual(de.main,[54]);
+  assert.deepEqual(lo.main,[54,21,59,57,17,19,30,87,63,68,17,21,80,89,79,91,16,35,37,65,56,2,65,93,76,81,60]);
+  assert.deepEqual(evaluatePrediction('xsmbLo',{numbers:[65]},lo),{hits:1,possible:1,occurrences:2});
+  assert.equal(evaluatePrediction('xsmbDe',{numbers:[65]},de).hits,0);
+});
+test('manual XSMB preserves 00 and 07 and rejects incomplete or mixed entries',()=>{
+  assert.deepEqual(manualXsmb(GAMES.xsmbDe,date,'00107').main,[7]);
+  assert.deepEqual(manualXsmb(GAMES.xsmbDe,date,'00').main,[0]);
+  assert.equal(manualXsmb(GAMES.xsmbDe,date,'007'),null);
+  assert.equal(manualXsmb(GAMES.xsmbLo,date,'12 23'),null);
+  assert.equal(manualXsmb(GAMES.xsmbLo,date,Array(27).fill('00').join(',')).main.length,27);
+  const prizes=xsmbRows(XSMB_SEED,snapshot)[0].prizes;
+  assert.deepEqual(manualXsmb(GAMES.xsmbLo,date,prizes.join(' ')).prizes,prizes);
+  assert.equal(manualXsmb(GAMES.xsmbLo,date,['0',...prizes.slice(1)].join(' ')),null);
+});
+test('XSMB source schema, truncated records and fallback by exact date',async()=>{
+  const [header,first,second]=XSMB_SEED.split('\n');
+  assert.throws(()=>xsmbRows('invalid',snapshot));
+  assert.equal(xsmbRows(header+'\n'+first.slice(0,50),snapshot).length,0);
+  let calls=0;
+  const response=await downloadXsmb(async()=>header+'\n'+(++calls===1?first:second),second.slice(0,10),snapshot);
+  assert.equal(calls,2);
+  assert.equal(response.rows[0].date,second.slice(0,10));
+  await assert.rejects(downloadXsmb(async()=>{throw Error('offline')},null,snapshot));
+});
+test('XSMB seven results score only selected game and latest batch, no duplicate learning',()=>{
+  const make=(id,ms)=>predictBatch(id,[],{}, {},5,fixedStreams()).map(p=>({...p,saved:true,
+    displayed:true,batch:ms,batchSize:7,id:id+ms+p.model}));
+  const rows=[...make('xsmbLo',1),...make('xsmbLo',2),...make('xsmbDe',3)];
+  const actual=manualXsmb(GAMES.xsmbLo,date,Array(27).fill('00').join(' '));
+  const lo=compareResult('xsmbLo',actual,rows);
+  assert.equal(lo.evaluatedCount,7);
+  assert.ok(lo.related.every(p=>p.batch===2 && p.result.occurrences===27 && p.result.hits===1));
+  assert.equal(compareResult('xsmbLo',actual,lo.predictions).evaluatedCount,0);
+  const de=compareResult('xsmbDe',manualXsmb(GAMES.xsmbDe,date,'00'),lo.predictions);
+  assert.equal(de.stats.xsmbLo.adaptive.samples,7);
+  assert.equal(de.stats.xsmbDe.adaptive.samples,7);
+});
+test('XSMB random expectation counts distinct endings, not repeated hits',()=>{
+  const rows=[1,2,3].map(n=>({date:'2026-05-0'+n,main:Array(27).fill(0)}));
+  const r=backtest('xsmbLo',rows,{warmup:1,sims:1});
+  assert.equal(r.expected,0.01);
+  assert.equal(r.rows.length,7);
+});

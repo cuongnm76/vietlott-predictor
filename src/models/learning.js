@@ -37,6 +37,10 @@ export function ensure(stats, gameId, modelId) {
 // So khớp 1 dự đoán với 1 kết quả thực tế.
 export function evaluatePrediction(gameId, prediction, actual) {
   const game = GAMES[gameId];
+  if (game.type === 'xsmb') {
+    const occurrences = actual.main.filter(x => x === prediction.numbers[0]).length;
+    return {hits:Number(occurrences > 0),possible:1,occurrences};
+  }
   if (game.type === 'digit3') {
     // Trúng khi số dự đoán xuất hiện ở BẤT KỲ giải nào của cả kỳ quay
     const predicted = (prediction.numbers || []).map((s) => String(s).padStart(3, '0'));

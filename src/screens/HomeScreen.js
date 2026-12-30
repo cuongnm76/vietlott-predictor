@@ -77,13 +77,14 @@ export default function HomeScreen({ navigation }) {
         ) : null}
       </Card>
 
-      <SectionTitle>Chọn loại giải</SectionTitle>
+      <SectionTitle>Vietlott</SectionTitle>
 
       {GAME_LIST.map((g) => {
         const count = (drawsByGame[g.id] || []).length;
         return (
+          <React.Fragment key={g.id}>
+          {g.id === 'xsmbLo' && <SectionTitle>Xổ số miền Bắc</SectionTitle>}
           <TouchableOpacity
-            key={g.id}
             activeOpacity={0.85}
             onPress={() => navigation.navigate('Prediction', { gameId: g.id })}
           >
@@ -96,6 +97,9 @@ export default function HomeScreen({ navigation }) {
                   <AppText muted size={12} style={{ marginTop: 2 }}>
                     {g.desc}
                   </AppText>
+                  {g.type === 'xsmb' && count > 0 && (
+                    <AppText size={12} muted>Hai năm gần đây • Đến {drawsByGame[g.id][count-1].date.split('-').reverse().join('/')}</AppText>
+                  )}
                   <View style={{ marginTop: 8 }}>
                     <Pill
                       label={count > 0 ? `${count} kỳ dữ liệu` : 'Chưa có dữ liệu'}
@@ -107,6 +111,7 @@ export default function HomeScreen({ navigation }) {
               </View>
             </Card>
           </TouchableOpacity>
+          </React.Fragment>
         );
       })}
     </ScrollView>

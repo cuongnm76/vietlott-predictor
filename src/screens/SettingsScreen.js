@@ -1,3 +1,4 @@
+import { XSMB_LICENSE } from '../data/xsmbSeed';
 import React, { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, Text, Alert } from 'react-native';
 import Slider from '@react-native-community/slider';
@@ -205,9 +206,15 @@ export default function SettingsScreen() {
       <SectionTitle>Thông tin ứng dụng</SectionTitle>
       <Card>
         <Row label="Tên" value="Vietlott Predictor" theme={theme} />
-        <Row label="Phiên bản" value="2.0.5" theme={theme} />
-        <Row label="Nguồn dữ liệu" value="github.com/vietvudanh/vietlott-data" theme={theme} />
+        <Row label="Phiên bản" value="2.1.0" theme={theme} />
+        <Row label="Vietlott" value="github.com/vietvudanh/vietlott-data" theme={theme} />
+        <AppText muted size={12} style={{marginVertical:8}}>
+          XSMB • GitHub — khiemdoan/vietnam-lottery-xsmb-analysis và daiduong-eth/vietnam-lottery-xsmb. Dữ liệu có thể cập nhật chậm.
+        </AppText>
         <Row label="Lưu trữ" value="Cục bộ (offline)" theme={theme} />
+        <TouchableOpacity onPress={() => Alert.alert('XSMB • MIT License', XSMB_LICENSE)}>
+          <AppText size={13} color={theme.primary}>Giấy phép dữ liệu XSMB</AppText>
+        </TouchableOpacity>
         <Divider />
         <AppText muted size={11}>
           Ứng dụng chỉ mang tính tham khảo/giải trí dựa trên thống kê. Kết quả xổ số là ngẫu nhiên; không có mô hình nào đảm bảo trúng thưởng. Hãy chơi có trách nhiệm.

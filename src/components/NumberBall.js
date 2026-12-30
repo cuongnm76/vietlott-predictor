@@ -38,7 +38,7 @@ export function NumberBall({ value, size = 42, color, hit, special, dim }) {
 }
 
 // Hiển thị 1 bộ số (giải standard hoặc digit3)
-export function NumberRow({ numbers = [], special = [], hits = null, specialHits = [], size = 42, digit3 = false }) {
+export function NumberRow({ twoDigit = false, numbers = [], special = [], hits = null, specialHits = [], size = 42, digit3 = false }) {
   const hitSet = hits ? new Set(hits) : null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -46,7 +46,7 @@ export function NumberRow({ numbers = [], special = [], hits = null, specialHits
         digit3 ? (
           <Digit3Box key={i} value={n} hit={hitSet ? hitSet.has(String(n)) : false} />
         ) : (
-          <NumberBall key={i} value={n} size={size} hit={hitSet ? hitSet.has(n) : false} />
+          <NumberBall key={i} value={twoDigit ? String(n).padStart(2,'0') : n} size={size} hit={hitSet ? hitSet.has(n) : false} />
         )
       )}
       {special && special.length > 0 && !digit3 && (

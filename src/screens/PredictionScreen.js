@@ -72,6 +72,9 @@ export default function PredictionScreen({ route, navigation }) {
         <AppText muted size={12} style={{ marginTop: 2 }}>
           {game.desc} • {drawCount} kỳ dữ liệu
         </AppText>
+        {game.type === 'xsmb' && <AppText muted size={13} style={{marginTop:8}}>
+          Mỗi phương pháp chọn 1 số từ 00 đến 99. {gameId === 'xsmbLo' ? 'Một số xuất hiện nhiều lần vẫn tính là một lượt khớp.' : 'Chỉ đối chiếu với giải đặc biệt.'}
+        </AppText>}
         {gameId === 'loto535' && (
           <AppText weight="700" color={game.color} style={{marginTop:8}}>
             {results ? 'Đã dự đoán kỳ ' + lotoLabel(results[0].target) : 'Trước 13h → kỳ 13h · Từ 13h → kỳ 21h · Từ 21h → 13h ngày mai'} (giờ Việt Nam)
@@ -104,7 +107,7 @@ export default function PredictionScreen({ route, navigation }) {
                 <AppText weight="700" color={game.color}>{p.sourceSets ? 'Đồng thuận 6 bộ' : 'Đồng thuận'} {pct(p.consensus)}</AppText>
               </View>
               <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-                <NumberRow
+                <NumberRow twoDigit={game.type === 'xsmb'}
                   numbers={p.numbers}
                   special={p.special}
                   digit3={game.type === 'digit3'}

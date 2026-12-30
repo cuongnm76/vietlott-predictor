@@ -1,6 +1,6 @@
-# Vietlott Predictor 2.0
+# Vietlott Predictor 2.1
 
-Ứng dụng Android tiếng Việt dùng React Native và Expo SDK 51 để phân tích Power 6/55, Mega 6/45, Loto 5/35, Max 3D và Max 3D Pro. Dữ liệu đã tải và lịch sử dự đoán được lưu cục bộ bằng AsyncStorage.
+Ứng dụng Android tiếng Việt dùng React Native và Expo SDK 51 để phân tích Power 6/55, Mega 6/45, Loto 5/35, Max 3D, Max 3D Pro, Lô và Đề miền Bắc. Dữ liệu đã tải và lịch sử dự đoán được lưu cục bộ bằng AsyncStorage.
 
 **Kết quả xổ số có tính ngẫu nhiên.** Số khớp trong lịch sử và mức đồng thuận khi mô phỏng đều không cho biết xác suất trúng thưởng.
 
@@ -13,6 +13,14 @@
 5. Trong **Cài đặt**, có thể đổi giao diện, số lượt mô phỏng, tham số hoặc đặt lại dữ liệu học.
 
 Cài APK đè lên bản cũ và chọn **Cập nhật**. Không gỡ ứng dụng hoặc xóa dữ liệu. Lần đầu mở, ứng dụng sao chép dữ liệu v1 (gồm thống kê, trọng số, tham số học, lịch sử, cài đặt và kết quả) vào vùng v2 và giữ nguyên bản gốc. Các mục v2 đã có được ưu tiên. Nếu Android báo chữ ký khác, dừng cài đặt và giữ bản cũ. Backtest luôn chạy độc lập với thống kê đã chuyển.
+
+## Xổ số miền Bắc
+
+Trên Trang chủ chọn **Lô 2 số** hoặc **Đề 2 số**. Mỗi phương pháp đưa ra một số từ 00 đến 99. Mỗi loại có lịch sử dự đoán, thống kê và trọng số Thích ứng riêng. Chọn đúng ngày, bấm **Tự tìm kết quả trên mạng**, kiểm tra dữ liệu rồi lưu để chấm lượt gần nhất của loại đã chọn.
+
+- **Lô** lấy hai số cuối của cả 27 kết quả. Có thể nhập 27 kết quả đầy đủ theo thứ tự ĐB, G1 đến G7 hoặc 27 cặp số cuối. Giữ các số lặp và phân cách bằng khoảng trắng hoặc dấu phẩy. Khi 07 xuất hiện ba lần, màn hình báo “Về 3 lần”, tỉ lệ khớp ghi nhận một lần dự đoán đúng.
+- **Đề** lấy hai số cuối giải đặc biệt. Nhập 5 chữ số hoặc 2 số cuối, ví dụ 00107 hoặc 07.
+- **Cập nhật dữ liệu** lấy lịch sử hai năm gần đây theo ngày Việt Nam. Nguồn cộng đồng [Khiem Doan](https://github.com/khiemdoan/vietnam-lottery-xsmb-analysis) và [daiduong-eth](https://github.com/daiduong-eth/vietnam-lottery-xsmb) có thể đăng chậm. Khi mất mạng, ứng dụng tra cứu theo ngày từ dữ liệu có sẵn. Xem [giấy phép dữ liệu đóng gói](XSMB-LICENSE.txt).
 
 ## Loto 5/35
 

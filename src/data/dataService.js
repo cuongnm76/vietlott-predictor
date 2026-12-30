@@ -1,18 +1,33 @@
 // Tải dữ liệu lịch sử từ GitHub và lưu cục bộ để dùng offline
+import { XSMB_SEED } from './xsmbSeed';
+import { downloadXsmb, xsmbRows, xsmbWindow, inWindow } from './xsmb';
 import { DATA_BASE_URL, GAMES, GAME_LIST, STORAGE_KEYS } from '../constants';
 import { getJSON, setJSON, getString, setString } from '../storage/storage';
 import { parseGameData, mergeDraws, normalizeDraw } from './parser';
 import { getMinhChinhResult } from './minhchinh';
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { Accept: 'text/plain' } });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return await res.text();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, { headers: { Accept: 'text/plain, text/csv' }, signal:controller.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Cập nhật dữ liệu cho 1 giải theo kiểu TĂNG DẦN: chỉ thêm những kỳ còn thiếu,
 // giữ nguyên dữ liệu đã có (kể cả kỳ lấy từ minhchinh.com). Trả về số kỳ mới thêm.
-export async function updateGame(gameId) {
+export async function updateGame(gameId, shared) {
+  if (GAMES[gameId].type === 'xsmb') {
+    const {rows}=await (shared || downloadXsmb(fetchText));
+    const previous=await getDraws(gameId);
+    const next=mergeDraws(gameId,[...previous,...rows]);
+    if (!await setJSON(STORAGE_KEYS.draws(gameId),next)) throw new Error('Không lưu được lịch sử XSMB');
+    return next.length - previous.length;
+  }
   const game = GAMES[gameId];
   const url = `${DATA_BASE_URL}/${game.file}`;
   const text = await fetchText(url);
@@ -29,10 +44,12 @@ export async function updateGame(gameId) {
 // Cập nhật toàn bộ các giải. onProgress(gameName, status)
 export async function updateAllGames(onProgress) {
   const results = {};
+  let xsmb;
   for (const game of GAME_LIST) {
     try {
       onProgress && onProgress(game.name, 'loading');
-      const count = await updateGame(game.id);
+      if (game.type === 'xsmb' && !xsmb) xsmb = downloadXsmb(fetchText);
+      const count = await updateGame(game.id,xsmb);
       results[game.id] = { ok: true, count };
       onProgress && onProgress(game.name, 'done', count);
     } catch (e) {
@@ -48,7 +65,10 @@ export async function updateAllGames(onProgress) {
 }
 
 export async function getDraws(gameId) {
-  return mergeDraws(gameId,(await getJSON(STORAGE_KEYS.draws(gameId), [])) || []);
+  const saved = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
+  if (GAMES[gameId].type !== 'xsmb') return mergeDraws(gameId,saved);
+  const window = xsmbWindow();
+  return mergeDraws(gameId,[...xsmbRows(XSMB_SEED,window),...saved.filter(d=>inWindow(d.date,window))]);
 }
 
 // Công cụ quét kết quả thực tế trên mạng theo ngày quay thưởng.
@@ -91,6 +111,18 @@ export async function fetchResultByDate(gameId, dateISO, hour) {
 // Khóa nhận dạng 1 kỳ theo nội dung (ngày + bộ số) -> Lotto 2 kỳ/ngày vẫn giữ cả hai
 export async function findResultByDate(gameId, dateISO, hour) {
   if (gameId === 'loto535' && ![13,21].includes(hour)) throw new Error('Chọn kỳ 13h hoặc 21h');
+  if (GAMES[gameId].type === 'xsmb') {
+    if (!inWindow(dateISO,xsmbWindow())) return {found:null,note:'Chọn ngày trong hai năm gần đây.'};
+    let note;
+    try {
+      const {rows,source}=await downloadXsmb(fetchText,dateISO);
+      const found=normalizeDraw(GAMES[gameId],rows.find(d=>d.date===dateISO));
+      if (found) return {found,source,extras:[]};
+    } catch (e) { note=e.message; }
+    const local=await getDraws(gameId);
+    return {found:local.find(d=>d.date===dateISO),source:'Dữ liệu trên máy',extras:[],note,
+      latestDate:local[local.length-1]?.date};
+  }
   let latestDate = null;
   let note = null; // thông tin gỡ lỗi khi không tìm thấy (hiện cho người dùng)
   // 1) Nguồn ưu tiên: minhchinh.com

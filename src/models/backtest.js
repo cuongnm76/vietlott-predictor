@@ -28,7 +28,7 @@ export function startBacktest(
   )
     throw new Error('Cấu hình không hợp lệ');
   const draws = mergeDraws(gameId, records).filter((d) =>
-    game.type === 'digit3' ? d.all.length === 20 : gameId !== 'loto535' || [13,21].includes(d.hour),
+    game.type === 'digit3' ? d.all.length === 20 : gameId !== 'loto535' || [13, 21].includes(d.hour),
   );
   const first = Math.max(warmup, draws.length - limit);
   if (first >= draws.length) throw new Error('Cần ít nhất ' + (warmup + 1) + ' kỳ hợp lệ');
@@ -45,9 +45,11 @@ export function startBacktest(
     const actual = draws[index++];
     recordResult(stats, gameId, predictions, actual, history);
     expected +=
-      game.type === 'digit3'
-        ? (game.sets * new Set(actual.all).size) / 1000
-        : game.mainCount ** 2 / game.mainMax + (game.special ? 1 / game.special.max : 0);
+      game.type === 'xsmb'
+        ? new Set(actual.main).size / 100
+        : game.type === 'digit3'
+          ? (game.sets * new Set(actual.all).size) / 1000
+          : game.mainCount ** 2 / game.mainMax + (game.special ? 1 / game.special.max : 0);
     const count = index - first;
     const rows = RESULT_IDS.map((model) => {
       const hits = stats[gameId][model].totalHits;

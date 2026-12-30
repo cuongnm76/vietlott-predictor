@@ -1,3 +1,4 @@
+import { manualXsmb, xsmbWindow, inWindow } from '../data/xsmb';
 import { nextLotoDraw, lotoLabel, lotoTarget, sameSlot } from '../data/loto';
 import { drawKey, latestBatch } from '../models/compare';
 import { parseQuick } from '../data/parser';
@@ -66,11 +67,14 @@ export default function ResultInputScreen({ route, navigation }) {
   const game = GAMES[gameId];
   const { theme, inputResult, searchResultOnline, predictions } = useApp();
 
+  const isMb = game.type === 'xsmb';
+  const lo = gameId === 'xsmbLo';
+  const [mbText,setMbText] = useState('');
   const isLoto = gameId === 'loto535';
   const [initial] = useState(() => isLoto
     ? lotoTarget(latestBatch(gameId,predictions)[0]) || nextLotoDraw()
     : null);
-  const [date, setDate] = useState(() => initial ? new Date(initial.date + 'T12:00:00') : new Date());
+  const [date, setDate] = useState(() => initial ? new Date(initial.date + 'T12:00:00') : isMb ? new Date(xsmbWindow().end+'T12:00:00') : new Date());
   const [hour, setHour] = useState(initial?.hour);
   const slot = isLoto ? {date:toISODate(date),hour} : undefined;
   const latest = latestBatch(gameId,predictions,slot);
@@ -93,6 +97,7 @@ export default function ResultInputScreen({ route, navigation }) {
 
   const clearSlot = () => {
     setLookup(null);
+    setMbText('');
     setComparison(null);
     if (isLoto) {
       setQuick('');
@@ -111,6 +116,17 @@ export default function ResultInputScreen({ route, navigation }) {
 
   const buildActual = () => {
     const iso = toISODate(date);
+    if (isMb) {
+      if (!inWindow(iso,xsmbWindow())) {
+        Alert.alert('Chọn ngày trong hai năm gần đây');
+        return null;
+      }
+      const parsed=manualXsmb(game,iso,mbText);
+      if (!parsed) Alert.alert('Kết quả không hợp lệ',lo ?
+        'Cần 27 kết quả đầy đủ hoặc 27 cặp hai chữ số, cách nhau bằng khoảng trắng hoặc dấu phẩy.' :
+        'Nhập 5 chữ số giải đặc biệt hoặc 2 số cuối.');
+      return parsed;
+    }
     if (game.type === 'digit3') {
       const prizes = {};
       const all = [];
@@ -147,6 +163,7 @@ export default function ResultInputScreen({ route, navigation }) {
     return { date: iso, id: 'manual', hour, main: [...main].sort((a, b) => a - b), special };
   };
 
+  const previewMb = isMb ? manualXsmb(game,toISODate(date),mbText) : null;
   const onSave = async (replace = false) => {
     const actual = buildActual();
     if (!actual) return;
@@ -183,6 +200,11 @@ export default function ResultInputScreen({ route, navigation }) {
     if (draw.date) {
       const d = new Date(draw.date + 'T00:00:00');
       if (!isNaN(d.getTime())) setDate(d);
+    }
+    if (isMb) {
+      const values = draw.prizes ? draw.prizes.slice(0,lo?27:1) : draw.main.map(n=>String(n).padStart(2,'0'));
+      setMbText(values.join(' '));
+      return;
     }
     if (game.type === 'digit3') {
       const pr = draw.prizes || {};
@@ -254,7 +276,8 @@ export default function ResultInputScreen({ route, navigation }) {
         </Card>
       </TouchableOpacity>
       {showPicker ? (
-        <DateTimePicker value={date} mode="date" display="default" onChange={onDateChange} maximumDate={isLoto ? new Date(nextLotoDraw().date+'T23:59:59') : new Date()} />
+        <DateTimePicker value={date} mode="date" display="default" onChange={onDateChange} minimumDate={isMb ? new Date(xsmbWindow().start+'T00:00:00') : undefined}
+          maximumDate={isMb ? new Date(xsmbWindow().end+'T23:59:59') : isLoto ? new Date(nextLotoDraw().date+'T23:59:59') : new Date()} />
       ) : null}
 
       {isLoto && <>
@@ -286,7 +309,27 @@ export default function ResultInputScreen({ route, navigation }) {
 
       <SectionTitle>Nhập kết quả thực tế</SectionTitle>
       <Card>
-        {game.type === 'digit3' ? (
+        {isMb ? (
+          <View>
+            <AppText weight="700">{lo ? '27 kết quả từ ĐB đến giải 7' : 'Giải đặc biệt'}</AppText>
+            <AppText muted size={13} style={{marginVertical:8}}>
+              {lo ? 'Nhập đủ 27 kết quả hoặc 27 cặp số cuối theo thứ tự ĐB, G1–G7. Giữ nguyên các số lặp, cách nhau bằng dấu cách hoặc dấu phẩy.' :
+                'Nhập đủ 5 chữ số hoặc 2 số cuối. Ví dụ 00107 cho kết quả 07.'}
+            </AppText>
+            <TextInput value={mbText} multiline={lo} keyboardType={lo?'default':'number-pad'}
+              onChangeText={v=>{setMbText(v);setLookup(null);setComparison(null);}}
+              accessibilityLabel={lo?'27 kết quả miền Bắc':'Giải đặc biệt miền Bắc'}
+              placeholder={lo?'00107 20451 15607 …':'00107'} placeholderTextColor={theme.textMuted}
+              style={{minHeight:lo?124:50,textAlignVertical:'top',fontSize:17,color:theme.text,
+                borderWidth:1,borderColor:theme.border,borderRadius:10,padding:10}} />
+            {lookup?.source && <AppText size={12} muted>Nguồn {lookup.source}</AppText>}
+            <AppText size={13} style={{marginTop:8}}>
+              {lo ? (mbText.trim()?mbText.trim().split(/[\s,;]+/).length:0) + '/27 kết quả' : 'Đề'}
+              {previewMb &&
+                ' • ' + previewMb.main.map(n=>String(n).padStart(2,'0')).join(' ')}
+            </AppText>
+          </View>
+        ) : game.type === 'digit3' ? (
           <View>
             <AppText muted size={12} style={{ marginBottom: 8 }}>
               Nhập kết quả TẤT CẢ các giải (mỗi số 3 chữ số, cách nhau bởi dấu cách). Cần đủ 20 bộ số.
@@ -405,7 +448,7 @@ export default function ResultInputScreen({ route, navigation }) {
         <Card style={{ marginTop: 16 }}>
           <SectionTitle>Kết quả {isLoto ? lotoLabel(comparison.actual) : formatDateVN(comparison.actual.date)}</SectionTitle>
           <View style={{ alignItems: 'center', marginBottom: 8 }}>
-            <NumberRow
+            <NumberRow twoDigit={game.type === 'xsmb'}
               numbers={comparison.actual.main || comparison.actual.special}
               special={comparison.actual.main ? comparison.actual.special : []}
               digit3={game.type === 'digit3'}
@@ -424,7 +467,7 @@ export default function ResultInputScreen({ route, navigation }) {
                   <Pill label={p.modelName} color={game.color} />
                   {p.result ? (
                     <AppText weight="800" color={p.result.hits > 0 ? theme.success : theme.textMuted}>
-                      Trúng {p.result.hits}/{p.result.possible}
+                      {lo ? 'Về ' + p.result.occurrences + ' lần' : 'Trúng ' + p.result.hits + '/' + p.result.possible}
                     </AppText>
                   ) : (
                     <AppText muted size={12}>
@@ -434,7 +477,7 @@ export default function ResultInputScreen({ route, navigation }) {
                 </View>
                 <AppText muted size={12}>{formatDateTimeVN(p.createdAt)}</AppText>
                 <View style={{ marginTop: 6 }}>
-                  <NumberRow
+                  <NumberRow twoDigit={game.type === 'xsmb'}
                     numbers={p.numbers}
                     special={p.special}
                     digit3={game.type === 'digit3'}

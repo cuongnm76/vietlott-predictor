@@ -99,7 +99,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
     ? predictions
     : predictions.map((p) => {
         if (!targets.has(p)) return p;
-        const { hits, possible } = evaluatePrediction(gameId, p, actual);
+        const { hits, possible, occurrences } = evaluatePrediction(gameId, p, actual);
         return {
           ...p,
           excluded: false,
@@ -109,6 +109,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
             numbers: actual.main || actual.special,
             special: actual.special,
             all: actual.all || null,
+            ...(occurrences == null ? {} : {occurrences}),
             hits,
             possible,
           },
