@@ -1,3 +1,4 @@
+import { multiWindow } from './horizons';
 // Bộ điều phối dự đoán cho 6 mô hình, hỗ trợ cả giải dạng số và dạng 3 chữ số.
 // (predict + evalMainHits)
 import { GAMES, MODEL_IDS, MODEL_META, DEFAULT_PARAMS } from '../constants';
@@ -41,8 +42,16 @@ function poolScores(modelId, sets, min, max, params, adaptiveWeights, rng = Math
       min,
       max,
     ),
-    markov: normalizeScores(markovScores(windowed, min, max, { order: 1, smoothing: 0.5 }), min, max),
-    bayesian: normalizeScores(bayesianScores(sets, min, max, { alpha: 0.5, halfLife: 30 }), min, max),
+    markov: normalizeScores(
+      markovScores(windowed, min, max, { order: 1, smoothing: 0.5 }),
+      min,
+      max,
+    ),
+    bayesian: normalizeScores(
+      bayesianScores(sets, min, max, { alpha: 0.5, halfLife: 30 }),
+      min,
+      max,
+    ),
     gap: normalizeScores(gapScores(sets, min, max, { gapPower: 1.0, mixFreq: 0.3 }), min, max),
     random: normalizeScores(randomScores(min, max, rng), min, max),
   };
@@ -101,7 +110,10 @@ export const SIM_MAX = 1000;
 function select(pool, count, model, params, weights, rounds, rng) {
   const { sets, min, max } = pool;
   const ids = range(min, max);
-  const scores = model === 'random' ? null : poolScores(model, sets, min, max, params, weights, rng);
+  const scores =
+    model === 'random'
+      ? null
+      : pool.blend || poolScores(model, sets, min, max, params, weights, rng);
   const votes = {};
   if (rounds) {
     const mass = ids.map((x) => (scores ? scores[x] + 0.001 : 1));
@@ -134,10 +146,24 @@ function select(pool, count, model, params, weights, rounds, rng) {
   };
 }
 
-function generate(gameId, draws, model, params, stat, rounds, rng, tally) {
+function generate(gameId, draws, model, params, stat, rounds, rng, tally, analysis) {
   const game = GAMES[gameId];
   if (!game || !MODEL_IDS.includes(model)) throw new Error('Giải hoặc mô hình không hợp lệ');
   const digit = game.type === 'digit3';
+  if (game.type === 'xsmb' && model !== 'random' && !analysis)
+    analysis = multiWindow(draws, { [model]: params });
+  let blend = analysis?.scores[model];
+  if (analysis && model === 'adaptive') {
+    const w = { ...DEFAULT_ADAPTIVE_WEIGHTS, ...stat.adaptiveWeights };
+    const noise = randomScores(0, 99, rng);
+    const total = Object.values(noise).reduce((a, b) => a + b, 0);
+    blend = range(0, 99).map((n) =>
+      Object.keys(analysis.scores).reduce(
+        (sum, k) => sum + w[k] * analysis.scores[k][n],
+        w.random * (total ? noise[n] / total : 0.01),
+      ),
+    );
+  }
   const pick = (pool, count) =>
     select(
       pool,
@@ -149,10 +175,17 @@ function generate(gameId, draws, model, params, stat, rounds, rng, tally) {
       rng,
     );
   const main = digit
-    ? pick({ sets: draws.map((d) => (d.all || d.special).map(Number)), min: 0, max: 999 }, game.sets)
-    : pick({ sets: draws.map((d) => d.main), min: game.mainMin, max: game.mainMax }, game.mainCount);
+    ? pick(
+        { sets: draws.map((d) => (d.all || d.special).map(Number)), min: 0, max: 999 },
+        game.sets,
+      )
+    : pick(
+        { blend, sets: draws.map((d) => d.main), min: game.mainMin, max: game.mainMax },
+        game.mainCount,
+      );
   const extra =
-    game.special && pick({ ...game.special, sets: draws.map((d) => d.special) }, game.special.count);
+    game.special &&
+    pick({ ...game.special, sets: draws.map((d) => d.special) }, game.special.count);
   if (tally) {
     addVotes(tally.main, main);
     if (extra) addVotes(tally.special, extra);
@@ -166,6 +199,9 @@ function generate(gameId, draws, model, params, stat, rounds, rng, tally) {
     special: extra?.values || [],
     consensus: main.consensus,
     specialConsensus: extra?.consensus,
+    ...(analysis?.weights[model]
+      ? { windowWeights: analysis.weights[model], validationCount: analysis.checks }
+      : {}),
     sims: rounds,
     createdAt: new Date().toISOString(),
   };
@@ -175,7 +211,15 @@ export function predict(gameId, draws, model, params, stat = {}, rng = Math.rand
   return generate(gameId, draws, model, params, stat, 0, rng);
 }
 
-export function predictSimulated(gameId, draws, model, params, stat = {}, n = 100, rng = Math.random) {
+export function predictSimulated(
+  gameId,
+  draws,
+  model,
+  params,
+  stat = {},
+  n = 100,
+  rng = Math.random,
+) {
   return generate(
     gameId,
     draws,
@@ -224,10 +268,19 @@ export function selectAggregate(displayedSets, simulations, count) {
   };
 }
 
-export function predictBatch(gameId, draws, params = {}, stats = {}, n = 100, streams = []) {
+export function predictBatch(
+  gameId,
+  draws,
+  params = {},
+  stats = {},
+  n = 100,
+  streams = [],
+  prepared,
+) {
   const game = GAMES[gameId];
   const rounds = Math.max(1, Math.min(SIM_MAX, Math.round(n) || 100));
   const tally = { main: {}, special: {} };
+  const analysis = game.type === 'xsmb' ? prepared || multiWindow(draws, params) : null;
   const rows = MODEL_IDS.map((model, i) =>
     generate(
       gameId,
@@ -238,6 +291,7 @@ export function predictBatch(gameId, draws, params = {}, stats = {}, n = 100, st
       rounds,
       streams[i] || Math.random,
       tally,
+      analysis,
     ),
   );
   const {

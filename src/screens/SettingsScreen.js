@@ -206,7 +206,7 @@ export default function SettingsScreen() {
       <SectionTitle>Thông tin ứng dụng</SectionTitle>
       <Card>
         <Row label="Tên" value="Vietlott Predictor" theme={theme} />
-        <Row label="Phiên bản" value="2.1.0" theme={theme} />
+        <Row label="Phiên bản" value="2.2.0" theme={theme} />
         <Row label="Vietlott" value="github.com/vietvudanh/vietlott-data" theme={theme} />
         <AppText muted size={12} style={{marginVertical:8}}>
           XSMB • GitHub — khiemdoan/vietnam-lottery-xsmb-analysis và daiduong-eth/vietnam-lottery-xsmb. Dữ liệu có thể cập nhật chậm.

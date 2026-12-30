@@ -13,8 +13,7 @@ export const XSMB_SOURCES = [
 export function xsmbWindow(now = Date.now()) {
   const vn = new Date(now + 7 * 3600000);
   const end = vn.toISOString().slice(0, 10);
-  vn.setUTCFullYear(vn.getUTCFullYear() - 2);
-  return { start: vn.toISOString().slice(0, 10), end };
+  return { start: '2005-01-01', end };
 }
 
 export function inWindow(date, window) {

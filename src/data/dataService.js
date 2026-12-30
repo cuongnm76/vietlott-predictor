@@ -20,12 +20,26 @@ async function fetchText(url) {
 
 // Cập nhật dữ liệu cho 1 giải theo kiểu TĂNG DẦN: chỉ thêm những kỳ còn thiếu,
 // giữ nguyên dữ liệu đã có (kể cả kỳ lấy từ minhchinh.com). Trả về số kỳ mới thêm.
+let archive;
+function seedRows() {
+  if (!archive) archive = xsmbRows(XSMB_SEED,{start:'2005-01-01',end:'9999-12-31'});
+  return archive;
+}
+
+// Keep the bundled archive out of Android AsyncStorage's single-row limit.
+export function localDraws(gameId, draws) {
+  if (GAMES[gameId].type !== 'xsmb') return draws;
+  const base = new Map(seedRows().map(d=>[d.date,d.prizes]));
+  return draws.filter(d => !d.prizes || !base.has(d.date) ||
+    d.prizes.some((v,i)=>v!==base.get(d.date)[i]));
+}
+
 export async function updateGame(gameId, shared) {
   if (GAMES[gameId].type === 'xsmb') {
     const {rows}=await (shared || downloadXsmb(fetchText));
     const previous=await getDraws(gameId);
-    const next=mergeDraws(gameId,[...previous,...rows]);
-    if (!await setJSON(STORAGE_KEYS.draws(gameId),next)) throw new Error('Không lưu được lịch sử XSMB');
+    const next=mergeDraws(gameId,[...rows,...previous]);
+    if (!await setJSON(STORAGE_KEYS.draws(gameId),localDraws(gameId,next))) throw new Error('Không lưu được lịch sử XSMB');
     return next.length - previous.length;
   }
   const game = GAMES[gameId];
@@ -68,7 +82,7 @@ export async function getDraws(gameId) {
   const saved = (await getJSON(STORAGE_KEYS.draws(gameId), [])) || [];
   if (GAMES[gameId].type !== 'xsmb') return mergeDraws(gameId,saved);
   const window = xsmbWindow();
-  return mergeDraws(gameId,[...xsmbRows(XSMB_SEED,window),...saved.filter(d=>inWindow(d.date,window))]);
+  return mergeDraws(gameId,[...seedRows().filter(d=>inWindow(d.date,window)),...saved.filter(d=>inWindow(d.date,window))]);
 }
 
 // Công cụ quét kết quả thực tế trên mạng theo ngày quay thưởng.
@@ -112,7 +126,7 @@ export async function fetchResultByDate(gameId, dateISO, hour) {
 export async function findResultByDate(gameId, dateISO, hour) {
   if (gameId === 'loto535' && ![13,21].includes(hour)) throw new Error('Chọn kỳ 13h hoặc 21h');
   if (GAMES[gameId].type === 'xsmb') {
-    if (!inWindow(dateISO,xsmbWindow())) return {found:null,note:'Chọn ngày trong hai năm gần đây.'};
+    if (!inWindow(dateISO,xsmbWindow())) return {found:null,note:'Chọn ngày từ năm 2005 đến hôm nay.'};
     let note;
     try {
       const {rows,source}=await downloadXsmb(fetchText,dateISO);

@@ -358,13 +358,13 @@ test('evening prediction may see noon but never the target or a later draw',()=>
 
 const {xsmbWindow, xsmbRows, manualXsmb, downloadXsmb} = loadModule(SRC+'/data/xsmb');
 const {XSMB_SEED} = loadModule(SRC+'/data/xsmbSeed');
-const snapshot={start:'2024-12-30',end:'2026-12-29'};
-test('XSMB two-year calendar window in Vietnam, no future dates',()=>{
+const snapshot={start:'2005-01-01',end:'2026-12-29'};
+test('XSMB calendar window in Vietnam, no future dates',()=>{
   const window=xsmbWindow(Date.parse('2026-12-29T17:00:00Z'));
-  assert.deepEqual(window,{start:'2024-12-30',end:'2026-12-30'});
+  assert.deepEqual(window,{start:'2005-01-01',end:'2026-12-30'});
   const rows=xsmbRows(XSMB_SEED,window);
-  assert.equal(rows.length,722);
-  assert.equal(new Set(rows.map(d=>d.date)).size,722);
+  assert.equal(rows.length,7659);
+  assert.equal(new Set(rows.map(d=>d.date)).size,7659);
   assert.ok(rows.every(d=>d.prizes.length===27));
   assert.equal(xsmbRows(XSMB_SEED,{start:snapshot.end,end:snapshot.end}).length,1);
 });
@@ -415,4 +415,38 @@ test('XSMB random expectation counts distinct endings, not repeated hits',()=>{
   const r=backtest('xsmbLo',rows,{warmup:1,sims:1});
   assert.equal(r.expected,0.01);
   assert.equal(r.rows.length,7);
+});
+
+const {multiWindow,horizonSteps}=loadModule(SRC+'/models/horizons');
+test('XSMB rolling windows equal independent prefix fits without future draws',()=>{
+  const draws=xsmbRows(XSMB_SEED,snapshot).slice(0,106).map(r=>normalizeDraw(GAMES.xsmbLo,r));
+  const next=horizonSteps(draws,102);
+  for(let end=102;end<106;end++){
+    const a=next(), b=multiWindow(draws.slice(0,end));
+    assert.equal(a.checks,90);
+    for(const k of ['frequency','markov','gap','bayesian']){
+      assert.equal(a.weights[k].length,9);
+      assert.ok(Math.abs(a.weights[k].reduce((x,y)=>x+y)-1)<1e-10);
+      assert.ok(a.weights[k].every((v,i)=>Math.abs(v-b.weights[k][i])<1e-10));
+      assert.ok(a.scores[k].every((v,i)=>Math.abs(v-b.scores[k][i])<1e-10));
+    }
+  }
+});
+test('XSMB personal weights count only displayed, scored rows in calendar periods',()=>{
+  const rows=[0,29,30,89,90,179,180,500].map((days,batch)=>({
+    gameId:'xsmbDe',model:'frequency',saved:true,displayed:true,batch,numbers:[7],
+    result:{date:new Date(Date.UTC(2026,11,29-days)).toISOString().slice(0,10),numbers:[batch?0:7]}
+  }));
+  const ai=learnDisplayed([...rows,{...rows[0],batch:10,displayed:false},{...rows[0],batch:11,result:null},rows[0]]).xsmbDe.adaptive;
+  assert.deepEqual(ai.periods.frequency.map(r=>r.count),[2,4,6,8]);
+  assert.equal(ai.samples,8);
+  assert.ok(ai.periods.frequency.every(r=>r.hits===1));
+});
+test('XSMB automatic windows vary by model and remain independent of simulations',()=>{
+  const history=xsmbRows(XSMB_SEED,snapshot).slice(-120).map(r=>normalizeDraw(GAMES.xsmbDe,r));
+  const rows=predictBatch('xsmbDe',history,{}, {},10,fixedStreams());
+  const weights=rows.filter(r=>r.windowWeights);
+  assert.equal(weights.length,4);
+  assert.notDeepEqual(weights[0].windowWeights,weights[1].windowWeights);
+  assert.deepEqual(learnDisplayed(rows),{});
 });

@@ -1,4 +1,4 @@
-# Kiểm chứng phiên bản 2.1
+# Kiểm chứng phiên bản 2.2
 
 ## Kết quả thực nghiệm
 
@@ -11,8 +11,8 @@ Mỗi ô là số khớp trung bình mỗi kỳ, làm tròn đến ba chữ số
 | Loto 5/35 | 1084 | 03/11–22/12 | 0.798 | 0.790 | 0.810 | 0.930 | 0.820 | 0.870 | 0.820 | 0.900 |
 | Max 3D | 1174 | 04/05–21/12 | 0.040 | 0.010 | 0.030 | 0.030 | 0.030 | 0.020 | 0.020 | 0.060 |
 | Max 3D Pro | 821 | 05/05–22/12 | 0.040 | 0.040 | 0.040 | 0.010 | 0.040 | 0.010 | 0.050 | 0.040 |
-| Lô MB | 722 | 21/09–29/12 | 0.239 | 0.280 | 0.280 | 0.170 | 0.230 | 0.230 | 0.320 | 0.250 |
-| Đề MB | 722 | 21/09–29/12 | 0.010 | 0.020 | 0.000 | 0.020 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Lô MB | 7659 | 21/09–29/12 | 0.239 | 0.280 | 0.300 | 0.190 | 0.230 | 0.250 | 0.260 | 0.300 |
+| Đề MB | 7659 | 21/09–29/12 | 0.010 | 0.020 | 0.020 | 0.000 | 0.000 | 0.010 | 0.000 | 0.000 |
 
 Markov khớp 93 số trong 100 kỳ Loto, cao hơn 79 của NN. Trên Power, cả sáu phương pháp còn lại đều thấp hơn NN. Với Max 3D, chỉ một số khớp thêm cũng làm trung bình tăng 0.010. Mẫu ngắn, một seed và nhiều phép so sánh khiến thứ hạng dễ thay đổi. Chưa có bằng chứng về lợi thế ổn định. Chỉ số này không đo mức trả thưởng, lợi nhuận hay xác suất trúng Jackpot.
 
@@ -39,7 +39,7 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 46 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên bảy loại dự đoán và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 49 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên bảy loại dự đoán và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
 Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest xếp kỳ 13h trước kỳ 21h. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
@@ -69,8 +69,20 @@ Thời điểm bắt đầu tạo lượt (batch) được chuyển sang UTC+7 �
 
 Minh Chính cung cấp giờ trực tiếp. Với JSONL vietlott-data không có giờ, mã kỳ lẻ tương ứng 13h, chẵn tương ứng 21h theo lịch sử đã kiểm tra. Nếu lịch quay hoặc quy tắc đánh số thay đổi, cần kiểm tra lại ánh xạ. Dự đoán cũ chưa chấm dùng thời điểm tạo lượt. Kết quả đã chấm thiếu giờ được giữ nguyên, không tự ghép lại. Hai kỳ có chung thống kê học Loto nhưng mỗi lượt được chấm theo kỳ riêng.
 
-## XSMB 2.1.0
+## XSMB 2.2.0
 
-Hai nguồn CSV trên GitHub dùng cùng thứ tự 27 kết quả. Mỗi hàng được kiểm tra theo tiêu đề và độ dài tối đa. Khôi phục số 0 đầu theo độ dài 5, 4, 3 và 2 chữ số trước khi lấy đuôi. Dữ liệu kèm ứng dụng là 722 kỳ từ 30/12/2024 đến 29/12/2026 của khiemdoan, đối chiếu đủ cả 27 giá trị ở mỗi kỳ với daiduong-eth sau chuẩn hóa. Cả hai nguồn đều không có dòng cho 28–31/01/2025 và 16–19/02/2026. Không nội suy. Lệnh benchmark dùng bản kèm ứng dụng để tái lập hai dòng XSMB.
+Hai nguồn CSV trên GitHub dùng cùng thứ tự 27 kết quả. Mỗi hàng được kiểm tra theo tiêu đề và độ dài tối đa. Khôi phục số 0 đầu theo độ dài 5, 4, 3 và 2 chữ số trước khi lấy đuôi. Bản đóng gói ưu tiên khiemdoan (MIT), 7.659 kỳ từ 01/10/2005 đến 29/12/2026. Đối chiếu daiduong-eth cho 7.635 kỳ trùng khớp. Không gộp 274 ngày chỉ có ở nguồn phụ vào bản đóng gói. Ngày khác biệt chưa phân xử (dùng nguồn chính)
 
-Ứng dụng lọc lịch sử từ ngày tương ứng hai năm trước đến hôm nay theo UTC+7, ghép theo ngày. Dùng chung một lần tải cho Lô và Đề. Tra cứu chỉ điền kỳ đúng ngày. Bộ nhớ lịch sử dự đoán cá nhân không bị cắt theo cửa sổ này. Tần suất và mô phỏng giữ đủ các lần lặp. Đánh giá dùng biến khớp 0 hoặc 1, lưu riêng số lần xuất hiện. Mốc ngẫu nhiên lý thuyết là số đuôi phân biệt chia cho 100 ở mỗi kỳ. Đề có đúng một đuôi. Không suy ra khả năng sinh lời từ kết quả này.
+2005-12-31, 2006-01-20, 2006-04-02, 2006-06-17, 2006-09-21, 2008-02-05, 2008-12-24, 2008-12-30, 2009-01-02, 2009-03-15, 2009-03-17, 2009-03-20, 2009-12-30, 2010-01-12, 2011-01-01, 2011-03-10, 2011-04-24, 2011-06-01, 2011-08-04, 2013-08-03, 2014-07-05, 2014-08-08, 2015-03-16, 2015-11-02
+
+Ứng dụng lọc lịch sử từ 01/01/2005 đến hôm nay theo UTC+7, ghép theo ngày. Dùng chung một lần tải cho Lô và Đề. Tra cứu chỉ điền kỳ đúng ngày. Bộ nhớ lịch sử dự đoán cá nhân không bị cắt theo cửa sổ này. Tần suất và mô phỏng giữ đủ các lần lặp. Đánh giá dùng biến khớp 0 hoặc 1, lưu riêng số lần xuất hiện. Mốc ngẫu nhiên lý thuyết là số đuôi phân biệt chia cho 100 ở mỗi kỳ. Đề có đúng một đuôi. Không suy ra khả năng sinh lời từ kết quả này.
+
+### Kiểm chứng đa khung XSMB
+
+Mỗi khung tính theo số ngày lịch kết thúc ở kỳ cuối đã biết (7, 30, 90, 180, 365, 730, 1.825, 3.650 và toàn bộ). Từng mô hình Tần suất, Markov, Bayes và Gap chuẩn hóa điểm thành phân phối p. Với tối đa 90 kỳ kiểm chứng gần nhất, bộ tính lần lượt dự báo từ dữ liệu trước kỳ đó rồi mới nhận kết quả. Điểm cải thiện so với chọn đều theo sai số bình phương là 2 × trung bình p trên các đuôi thực tế − tổng p² − 0,01. Lô giữ cả lần lặp. Điểm này đánh giá phân phối, khác tỷ lệ khớp của một số duy nhất ở bảng trên.
+
+Mỗi mô hình cộng điểm theo khung, trừ điểm tốt nhất, nhân 2, chặn dưới tại −6 rồi lấy hàm mũ và chia cho tổng để có trọng số. Các hằng số là lựa chọn thiết kế. Khi chưa có kỳ kiểm chứng, các khung có trọng số đều. AI dùng lại bốn phân phối đã phối hợp và một thành phần ngẫu nhiên. Tổng hợp vẫn ưu tiên số lặp trong sáu bộ hiển thị.
+
+AI cá nhân tính tỷ lệ khớp theo 30, 90, 180 ngày tính đến ngày kết quả mới nhất và cả lịch sử. Mỗi tỷ lệ ngắn hạn được làm trơn bằng 30 quan sát tương đương có tỷ lệ khớp bằng tỷ lệ dài hạn. Lấy trung bình bốn tỷ lệ trước khi cập nhật trọng số. Bộ kiểm chứng dùng thống kê riêng trong RAM, không ghi vào dữ liệu cá nhân.
+
+Khi cập nhật lịch sử tự động, ưu tiên dòng đã lưu trên máy rồi đến kho đóng gói. Chỉ ghi phần khác kho đóng gói để giảm kích thước mỗi dòng AsyncStorage. Dùng nhập kết quả để sửa giá trị cụ thể.

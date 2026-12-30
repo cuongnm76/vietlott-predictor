@@ -8,7 +8,7 @@ const { XSMB_SEED } = loadModule(SRC+'/data/xsmbSeed');
 const { xsmbRows } = loadModule(SRC+'/data/xsmb');
 for (const game of GAME_LIST) {
   const draws = game.type==='xsmb'
-    ? xsmbRows(XSMB_SEED,{start:'2024-12-30',end:'2026-12-29'})
+    ? xsmbRows(XSMB_SEED,{start:'2005-01-01',end:'2026-12-29'})
     : parseGameData(game.id, fs.readFileSync(path.join(process.argv[2] || 'data',game.file),'utf8'));
   const result = backtest(game.id, draws);
   console.log(

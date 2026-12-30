@@ -9,7 +9,7 @@ import { Appearance, Alert } from 'react-native';
 import { DEFAULT_PARAMS, STORAGE_KEYS, GAMES, SIM_RANGE } from '../constants';
 import { getTheme } from '../theme';
 import { getJSON, setJSON, getString } from '../storage/storage';
-import { updateAllGames, getDraws, getLastUpdate, findResultByDate } from '../data/dataService';
+import { localDraws, updateAllGames, getDraws, getLastUpdate, findResultByDate } from '../data/dataService';
 import { predictBatch } from '../models/predict';
 
 
@@ -169,7 +169,7 @@ export function AppProvider({ children }) {
       const result = compareResult(gameId,actualDraw,predictions,learningRate,replace);
       if (result.needsConfirmation) return result;
       await AsyncStorage.multiSet([
-        [STORAGE_KEYS.draws(gameId), JSON.stringify(draws)],
+        [STORAGE_KEYS.draws(gameId), JSON.stringify(localDraws(gameId,draws))],
         ...predictionEntries(result.predictions,predictions.length),
         [STORAGE_KEYS.modelStats, JSON.stringify(result.stats)],
       ]);

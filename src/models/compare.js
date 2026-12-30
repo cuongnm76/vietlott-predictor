@@ -1,7 +1,6 @@
 import { lotoTarget, sameSlot } from '../data/loto';
 import { GAMES, MODEL_IDS, RESULT_IDS } from '../constants';
-import { evaluatePrediction, ensure, applyEval } from './learning';
-import { DEFAULT_ADAPTIVE_WEIGHTS } from './predict';
+import { evaluatePrediction, ensure, applyEval, weightModels } from './learning';
 
 export function drawKey(draw) {
   return JSON.stringify([
@@ -56,6 +55,7 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
   const stats = {};
   const seen = new Set();
   const batches = {};
+  const observations = {};
   const rows = predictions
     .filter((p) => displayed(p) && GAMES[p.gameId] && p.result && !p.excluded)
     .sort((a, b) => a.batch - b.batch);
@@ -65,6 +65,10 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
     if (!actual || seen.has(key)) continue;
     seen.add(key);
     const { hits, possible } = evaluatePrediction(p.gameId, p, actual);
+    if (GAMES[p.gameId].type === 'xsmb') {
+      const list = observations[p.gameId] || (observations[p.gameId] = []);
+      list.push({ day: Date.parse(actual.date) / 86400000, model: p.model, hits });
+    }
     applyEval(ensure(stats, p.gameId, p.model), actual.date, hits, possible);
     if (!batches[p.gameId]) batches[p.gameId] = new Set();
     batches[p.gameId].add(p.batch);
@@ -73,20 +77,14 @@ export function learnDisplayed(predictions, learningRate = 0.3) {
     const ai = ensure(stats, gameId, 'adaptive');
     ai.learningSteps = batches[gameId].size;
     ai.samples = RESULT_IDS.reduce((sum, k) => sum + (models[k]?.count || 0), 0);
-    const lr = Math.max(0, Math.min(1, learningRate));
-    const influence = 1 - Math.pow(1 - lr, ai.learningSteps);
-    const keys = Object.keys(DEFAULT_ADAPTIVE_WEIGHTS);
-    const total = keys.reduce((sum, k) => sum + (models[k]?.hitRate || 0) + 0.04, 0);
-    for (const k of keys) {
-      const target = ((models[k]?.hitRate || 0) + 0.04) / total;
-      ai.adaptiveWeights[k] = (1 - influence) * DEFAULT_ADAPTIVE_WEIGHTS[k] + influence * target;
-    }
+    weightModels(models, ai, learningRate, observations[gameId]);
   }
   return stats;
 }
 
 export function compareResult(gameId, actual, predictions, learningRate = 0.3, replace = false) {
-  if (gameId === 'loto535' && ![13, 21].includes(actual.hour)) throw new Error('Thiếu giờ quay Loto');
+  if (gameId === 'loto535' && ![13, 21].includes(actual.hour))
+    throw new Error('Thiếu giờ quay Loto');
   const group = latestBatch(gameId, predictions, actual);
   if (!group.length) throw new Error('Cần tạo một lượt dự đoán đầy đủ cho giải này.');
   const key = drawKey(actual);
@@ -109,7 +107,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
             numbers: actual.main || actual.special,
             special: actual.special,
             all: actual.all || null,
-            ...(occurrences == null ? {} : {occurrences}),
+            ...(occurrences == null ? {} : { occurrences }),
             hits,
             possible,
           },

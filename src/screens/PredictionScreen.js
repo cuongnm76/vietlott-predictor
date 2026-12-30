@@ -73,7 +73,7 @@ export default function PredictionScreen({ route, navigation }) {
           {game.desc} • {drawCount} kỳ dữ liệu
         </AppText>
         {game.type === 'xsmb' && <AppText muted size={13} style={{marginTop:8}}>
-          Mỗi phương pháp chọn 1 số từ 00 đến 99. {gameId === 'xsmbLo' ? 'Một số xuất hiện nhiều lần vẫn tính là một lượt khớp.' : 'Chỉ đối chiếu với giải đặc biệt.'}
+          Phân tích 9 khung từ 7 ngày đến toàn bộ lịch sử. AI cá nhân dùng 30, 90, 180 ngày và toàn bộ lượt đã chấm. Mỗi phương pháp chọn 1 số từ 00 đến 99. {gameId === 'xsmbLo' ? 'Một số xuất hiện nhiều lần vẫn tính là một lượt khớp.' : 'Chỉ đối chiếu với giải đặc biệt.'}
         </AppText>}
         {gameId === 'loto535' && (
           <AppText weight="700" color={game.color} style={{marginTop:8}}>
@@ -106,6 +106,10 @@ export default function PredictionScreen({ route, navigation }) {
                 <Pill label={p.modelName} color={game.color} />
                 <AppText weight="700" color={game.color}>{p.sourceSets ? 'Đồng thuận 6 bộ' : 'Đồng thuận'} {pct(p.consensus)}</AppText>
               </View>
+              {p.windowWeights && <AppText size={12} muted>
+                Kiểm chứng {p.validationCount} kỳ • Trọng số từng khung{'\n'}
+                {p.windowWeights.map((w,i)=>['7 ngày','30 ngày','90 ngày','180 ngày','1 năm','2 năm','5 năm','10 năm','Tất cả'][i]+' '+(100*w).toFixed(1)+'%').join(' · ')}
+              </AppText>}
               <View style={{ alignItems: 'center', paddingVertical: 4 }}>
                 <NumberRow twoDigit={game.type === 'xsmb'}
                   numbers={p.numbers}

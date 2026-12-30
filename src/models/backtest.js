@@ -1,3 +1,4 @@
+import { horizonSteps } from './horizons';
 import { GAMES, MODEL_IDS, RESULT_IDS, SIM_RANGE } from '../constants';
 import { mergeDraws } from '../data/parser';
 import { predictBatch } from './predict';
@@ -28,12 +29,15 @@ export function startBacktest(
   )
     throw new Error('Cấu hình không hợp lệ');
   const draws = mergeDraws(gameId, records).filter((d) =>
-    game.type === 'digit3' ? d.all.length === 20 : gameId !== 'loto535' || [13, 21].includes(d.hour),
+    game.type === 'digit3'
+      ? d.all.length === 20
+      : gameId !== 'loto535' || [13, 21].includes(d.hour),
   );
   const first = Math.max(warmup, draws.length - limit);
   if (first >= draws.length) throw new Error('Cần ít nhất ' + (warmup + 1) + ' kỳ hợp lệ');
   const stats = emptyStats();
   const rng = MODEL_IDS.map((_, i) => seeded(seed + i * 2654435761));
+  const advance = game.type === 'xsmb' ? horizonSteps(draws, first) : null;
   let expected = 0;
   let index = first;
   return function step() {
@@ -41,7 +45,7 @@ export function startBacktest(
     const history = draws.slice(0, index);
     const state = stats[gameId] || {};
     const params = Object.fromEntries(MODEL_IDS.map((m) => [m, state[m]?.params]));
-    const predictions = predictBatch(gameId, history, params, state, sims, rng);
+    const predictions = predictBatch(gameId, history, params, state, sims, rng, advance?.());
     const actual = draws[index++];
     recordResult(stats, gameId, predictions, actual, history);
     expected +=
@@ -53,7 +57,12 @@ export function startBacktest(
     const count = index - first;
     const rows = RESULT_IDS.map((model) => {
       const hits = stats[gameId][model].totalHits;
-      return { model, hits, mean: hits / count, delta: (hits - stats[gameId].random.totalHits) / count };
+      return {
+        model,
+        hits,
+        mean: hits / count,
+        delta: (hits - stats[gameId].random.totalHits) / count,
+      };
     });
     return {
       count,

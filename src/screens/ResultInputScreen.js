@@ -118,7 +118,7 @@ export default function ResultInputScreen({ route, navigation }) {
     const iso = toISODate(date);
     if (isMb) {
       if (!inWindow(iso,xsmbWindow())) {
-        Alert.alert('Chọn ngày trong hai năm gần đây');
+        Alert.alert('Chọn ngày từ năm 2005 đến hôm nay');
         return null;
       }
       const parsed=manualXsmb(game,iso,mbText);

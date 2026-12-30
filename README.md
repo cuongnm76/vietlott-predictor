@@ -1,4 +1,4 @@
-# Vietlott Predictor 2.1
+# Vietlott Predictor 2.2
 
 Ứng dụng Android tiếng Việt dùng React Native và Expo SDK 51 để phân tích Power 6/55, Mega 6/45, Loto 5/35, Max 3D, Max 3D Pro, Lô và Đề miền Bắc. Dữ liệu đã tải và lịch sử dự đoán được lưu cục bộ bằng AsyncStorage.
 
@@ -20,7 +20,7 @@ Trên Trang chủ chọn **Lô 2 số** hoặc **Đề 2 số**. Mỗi phương 
 
 - **Lô** lấy hai số cuối của cả 27 kết quả. Có thể nhập 27 kết quả đầy đủ theo thứ tự ĐB, G1 đến G7 hoặc 27 cặp số cuối. Giữ các số lặp và phân cách bằng khoảng trắng hoặc dấu phẩy. Khi 07 xuất hiện ba lần, màn hình báo “Về 3 lần”, tỉ lệ khớp ghi nhận một lần dự đoán đúng.
 - **Đề** lấy hai số cuối giải đặc biệt. Nhập 5 chữ số hoặc 2 số cuối, ví dụ 00107 hoặc 07.
-- **Cập nhật dữ liệu** lấy lịch sử hai năm gần đây theo ngày Việt Nam. Nguồn cộng đồng [Khiem Doan](https://github.com/khiemdoan/vietnam-lottery-xsmb-analysis) và [daiduong-eth](https://github.com/daiduong-eth/vietnam-lottery-xsmb) có thể đăng chậm. Khi mất mạng, ứng dụng tra cứu theo ngày từ dữ liệu có sẵn. Xem [giấy phép dữ liệu đóng gói](XSMB-LICENSE.txt).
+- **Cập nhật dữ liệu** lấy lịch sử từ năm 2005 theo ngày Việt Nam. Nguồn cộng đồng [Khiem Doan](https://github.com/khiemdoan/vietnam-lottery-xsmb-analysis) và [daiduong-eth](https://github.com/daiduong-eth/vietnam-lottery-xsmb) có thể đăng chậm. Khi mất mạng, ứng dụng tra cứu theo ngày từ dữ liệu có sẵn. Xem [giấy phép dữ liệu đóng gói](XSMB-LICENSE.txt).
 
 ## Loto 5/35
 
@@ -39,3 +39,7 @@ npm run android
 Kiểm tra đóng gói bằng `npx expo export --platform android`. Để tạo APK, xem [hướng dẫn build](HUONG-DAN-BUILD-APK.md) và workflow Build Android APK.
 
 Xem [kiến trúc, cách tái lập và bảng kết quả backtest](TECHNICAL.md).
+
+## XSMB 2.2.0
+
+Ứng dụng có sẵn 7.659 kỳ từ 01/10/2005 đến 29/12/2026. Tại màn hình dự đoán, xem trọng số của 9 khung từ 7 ngày đến toàn bộ lịch sử cho Tần suất, Markov, Bayes và Gap. Mỗi mô hình tự điều chỉnh theo tối đa 90 kỳ kiểm chứng trước thời điểm dự đoán. AI cá nhân chỉ học từ các dự đoán đã hiển thị và đã ghép kết quả, theo 30, 90, 180 ngày và cả lịch sử. Xem [dữ liệu đối chiếu và giới hạn](TECHNICAL.md#xsmb-220).
