@@ -1,4 +1,4 @@
-# Kiểm chứng phiên bản 2.2
+# Kiểm chứng phiên bản 2.2.1
 
 ## Kết quả thực nghiệm
 
@@ -39,7 +39,7 @@ npm run benchmark -- "$dir"
 
 ## Giới hạn và kiểm thử
 
-`npm test` chạy 51 kiểm tra logic và 49 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên bảy loại dự đoán và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
+`npm test` chạy 51 kiểm tra logic và 51 ca hồi quy bằng Node. Các ca bao gồm biên ngày Việt Nam, kiểm tra đầu vào, tách số đặc biệt, lấy mẫu sáu mô hình trên bảy loại dự đoán và tính bất biến của kết quả ở kỳ đầu khi nối thêm dữ liệu tương lai.
 
 Nguồn HTML có thể đổi cấu trúc. Chấp nhận dự đoán cùng ngày vì không có đủ giờ quay. Người dùng xác nhận kỳ cần chấm, kể cả khi nhập hồi cứu. Backtest xếp kỳ 13h trước kỳ 21h. Chưa kiểm thử tương tác trên thiết bị Android thật, nâng cấp dữ liệu v1 trên máy hay mất kết nối trong lúc ghi dữ liệu.
 
@@ -51,7 +51,7 @@ Thống kê cá nhân tiếp tục gồm kết quả v1, có thể chịu ảnh 
 
 ## Học cá nhân 2.0.2
 
-Màn hình dự đoán lưu các dòng sau khi hiển thị. Mỗi giải dùng mã batch mới nhất. Nếu thiếu dòng hoặc trùng mô hình, yêu cầu tạo lượt mới. Dự đoán cũ có saved và batch được coi là đã hiển thị. Các cặp do phiên bản cũ ghép được giữ nguyên vì không thể suy ra kỳ đích từ ngày tạo. Người dùng cần kiểm tra ngày và kỳ, kể cả khi nhập hồi cứu.
+Màn hình dự đoán lưu các dòng sau khi hiển thị. Từ 2.2.1, lọc theo giải và ngày tạo lượt (batch tính bằng mili giây, UTC+7) rồi chọn batch cuối. Riêng Loto 5/35 lọc theo ngày và giờ của kỳ đích. Không tìm sang ngày khác khi thiếu lượt. Nếu thiếu dòng hoặc trùng mô hình, yêu cầu tạo lượt mới. Dự đoán cũ có saved và batch được coi là đã hiển thị. Các cặp do phiên bản cũ ghép được giữ nguyên vì không thể suy ra kỳ đích từ ngày tạo. Người dùng cần kiểm tra ngày và kỳ, kể cả khi nhập hồi cứu.
 
 Khi mở ứng dụng hoặc đổi lịch sử, learnDisplayed tính lại điểm từng bộ từ số đã lưu và kết quả gắn với chính bộ đó. Khóa giải, batch và mô hình chống đếm lặp. Mỗi bộ có cùng trọng số trong tỉ lệ khớp của mô hình. Cộng 0,04 cho mỗi tỉ lệ của năm thành phần rồi chuẩn hóa thành trọng số mục tiêu. Với n lượt đã chấm, trọng số ban đầu còn đóng góp (1 − tốc độ học)^n, phần còn lại dùng mục tiêu toàn lịch sử. Biểu đồ giữ 200 điểm gần đây. Học cá nhân không chạy thử tham số, không đọc kết quả mô phỏng, điểm backtest hay thống kê tổng hợp cũ. Chức năng đặt lại loại các cặp cũ khỏi học nhưng giữ lịch sử.
 

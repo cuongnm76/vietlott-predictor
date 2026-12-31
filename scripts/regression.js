@@ -130,8 +130,9 @@ test('resume after write interruption without overwriting newer data or reversin
 });
 
 const { compareResult, learnDisplayed, latestBatch } = loadModule(SRC + '/models/compare');
+const batchTime = Date.parse(date+"T02:00:00Z");
 const batch = (offset = 0) => MODEL_IDS.map((model,i) => ({
-  id: String(i + offset), saved:true, batch:1000+offset, gameId:'mega645', model,
+  id: String(i + offset), saved:true, batch:batchTime+1000+offset, gameId:'mega645', model,
   createdAt:'2024-02-29T02:00:00Z', numbers:model === 'frequency' ? result : [7,8,9,10,11,12],
 }));
 const compare = predictions => compareResult('mega645',mega({}),predictions);
@@ -152,8 +153,8 @@ test('incomplete latest batch never borrows earlier numbers',()=>{
 });
 test('internal candidates and unpaired rows never train',()=>{
   const saved=compare(batch()).predictions;
-  const fake = saved.map(p=>({...p,batch:2000,displayed:false}));
-  const sims = saved.map(p=>({...p,batch:3000,saved:false}));
+  const fake = saved.map(p=>({...p,batch:batchTime+2000,displayed:false}));
+  const sims = saved.map(p=>({...p,batch:batchTime+3000,saved:false}));
   assert.deepEqual(learnDisplayed([...saved,...fake,...sims,...batch(40)]),learnDisplayed(saved));
   assert.deepEqual(latestBatch('mega645',[...saved,...fake,...sims]),saved);
 });
@@ -239,7 +240,7 @@ test('all games rank the exact six simulation streams without rerunning them',()
 });
 test('score seven displayed rows only, keep legacy six and never train on raw votes',()=>{
   const saved=predictBatch('mega645',[],{}, {},10,fixedStreams()).map((p,i)=>({
-    ...p,id:'new'+i,batch:5000,batchSize:7,saved:true,displayed:true
+    ...p,id:'new'+i,batch:batchTime+5000,batchSize:7,saved:true,displayed:true
   }));
   const old=compare(batch()).predictions;
   const out=compare([...saved,...old]);
@@ -399,12 +400,12 @@ test('XSMB source schema, truncated records and fallback by exact date',async()=
 });
 test('XSMB seven results score only selected game and latest batch, no duplicate learning',()=>{
   const make=(id,ms)=>predictBatch(id,[],{}, {},5,fixedStreams()).map(p=>({...p,saved:true,
-    displayed:true,batch:ms,batchSize:7,id:id+ms+p.model}));
+    displayed:true,batch:batchTime+ms,batchSize:7,id:id+ms+p.model}));
   const rows=[...make('xsmbLo',1),...make('xsmbLo',2),...make('xsmbDe',3)];
   const actual=manualXsmb(GAMES.xsmbLo,date,Array(27).fill('00').join(' '));
   const lo=compareResult('xsmbLo',actual,rows);
   assert.equal(lo.evaluatedCount,7);
-  assert.ok(lo.related.every(p=>p.batch===2 && p.result.occurrences===27 && p.result.hits===1));
+  assert.ok(lo.related.every(p=>p.batch===batchTime+2 && p.result.occurrences===27 && p.result.hits===1));
   assert.equal(compareResult('xsmbLo',actual,lo.predictions).evaluatedCount,0);
   const de=compareResult('xsmbDe',manualXsmb(GAMES.xsmbDe,date,'00'),lo.predictions);
   assert.equal(de.stats.xsmbLo.adaptive.samples,7);
@@ -449,4 +450,30 @@ test('XSMB automatic windows vary by model and remain independent of simulations
   assert.equal(weights.length,4);
   assert.notDeepEqual(weights[0].windowWeights,weights[1].windowWeights);
   assert.deepEqual(learnDisplayed(rows),{});
+});
+
+test('selected Vietnam day wins over later batches, even across midnight and reload',()=>{
+  const midnight=Date.parse('2024-03-01T00:00:00+07:00');
+  const make=(time)=>batch().map(p=>({...p,batch:time,id:time+p.model}));
+  const rows=[...make(midnight),...make(midnight-86400000),...make(midnight-1)];
+  const first=compare(rows);
+  assert.ok(first.related.every(p=>p.batch===midnight-1));
+  assert.ok(first.predictions.slice(0,12).every(p=>!p.result));
+  assert.equal(first.stats.mega645.adaptive.samples,6);
+  const today=compareResult('mega645',{...mega({}),date:'2024-03-01'},JSON.parse(JSON.stringify(first.predictions)));
+  assert.ok(today.related.every(p=>p.batch===midnight));
+  assert.equal(today.stats.mega645.adaptive.samples,12);
+  assert.equal(compare(today.predictions).evaluatedCount,0);
+  assert.throws(()=>compareResult('mega645',{...mega({}),date:'2024-02-28'},rows,0.3,true));
+});
+test('all daily games select the last seven displayed rows of the chosen day only',()=>{
+  for(const id of Object.keys(GAMES).filter(id=>id!=='loto535')){
+    const make=ms=>predictBatch(id,[],{}, {},5,fixedStreams()).map(p=>({...p,saved:true,
+      displayed:true,batch:ms,batchSize:7,id:id+ms+p.model}));
+    const today=make(batchTime+86400000), late=make(batchTime+500);
+    const rows=[...today,...late,...make(batchTime)];
+    assert.deepEqual(latestBatch(id,rows,{date}),late);
+    assert.deepEqual(latestBatch(id,today,{date}),[]);
+    assert.deepEqual(latestBatch(id,rows.slice(0,13).concat(rows.slice(14)),{date}),[]);
+  }
 });

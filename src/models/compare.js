@@ -23,12 +23,20 @@ function displayed(p) {
   );
 }
 
+// A batch shares one timestamp even if rendering finishes after midnight.
+export function vietnamDay(ms = Date.now()) {
+  const local = new Date(ms + 7 * 3600000);
+  return Number.isFinite(local.getTime()) ? local.toISOString().slice(0, 10) : null;
+}
+
 export function latestBatch(gameId, predictions, slot) {
   const rows = predictions.filter(
     (p) =>
       p.gameId === gameId &&
       displayed(p) &&
-      (gameId !== 'loto535' || !slot || sameSlot(lotoTarget(p), slot)),
+      (!slot || (gameId === 'loto535'
+        ? sameSlot(lotoTarget(p), slot)
+        : vietnamDay(p.batch) === slot.date)),
   );
   if (!rows.length) return [];
   const latest = rows.reduce((id, p) => Math.max(id, p.batch), -Infinity);
@@ -86,7 +94,7 @@ export function compareResult(gameId, actual, predictions, learningRate = 0.3, r
   if (gameId === 'loto535' && ![13, 21].includes(actual.hour))
     throw new Error('Thiếu giờ quay Loto');
   const group = latestBatch(gameId, predictions, actual);
-  if (!group.length) throw new Error('Cần tạo một lượt dự đoán đầy đủ cho giải này.');
+  if (!group.length) throw new Error('Không có lượt dự đoán đầy đủ cho ngày hoặc kỳ đã chọn.');
   const key = drawKey(actual);
   const prior = group.filter((p) => p.result);
   const matches = prior.every((p) => actualFor(p) && drawKey(actualFor(p)) === key);

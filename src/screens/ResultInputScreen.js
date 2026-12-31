@@ -1,6 +1,6 @@
 import { manualXsmb, xsmbWindow, inWindow } from '../data/xsmb';
 import { nextLotoDraw, lotoLabel, lotoTarget, sameSlot } from '../data/loto';
-import { drawKey, latestBatch } from '../models/compare';
+import { drawKey, latestBatch, vietnamDay } from '../models/compare';
 import { parseQuick } from '../data/parser';
 import React, { useState, useLayoutEffect } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Text, Platform, Alert } from 'react-native';
@@ -74,9 +74,9 @@ export default function ResultInputScreen({ route, navigation }) {
   const [initial] = useState(() => isLoto
     ? lotoTarget(latestBatch(gameId,predictions)[0]) || nextLotoDraw()
     : null);
-  const [date, setDate] = useState(() => initial ? new Date(initial.date + 'T12:00:00') : isMb ? new Date(xsmbWindow().end+'T12:00:00') : new Date());
+  const [date, setDate] = useState(() => new Date((initial?.date || vietnamDay()) + 'T12:00:00'));
   const [hour, setHour] = useState(initial?.hour);
-  const slot = isLoto ? {date:toISODate(date),hour} : undefined;
+  const slot = {date:toISODate(date),hour};
   const latest = latestBatch(gameId,predictions,slot);
   const [showPicker, setShowPicker] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -99,11 +99,10 @@ export default function ResultInputScreen({ route, navigation }) {
     setLookup(null);
     setMbText('');
     setComparison(null);
-    if (isLoto) {
-      setQuick('');
-      setMain(Array(5).fill(null));
-      setSpecial([null]);
-    }
+    setQuick('');
+    setMain(prev => prev.map(() => null));
+    setSpecial(prev => prev.map(() => null));
+    setPrize3d({ special: '', first: '', second: '', third: '' });
   };
 
   const onDateChange = (event, selected) => {
@@ -177,7 +176,7 @@ export default function ResultInputScreen({ route, navigation }) {
       if (result.needsConfirmation) {
         Alert.alert('Thay kết quả đã chấm?',
           latest.length + ' bộ gần nhất đã ghép với kết quả ngày ' + (isLoto ? lotoLabel(result.previous) : formatDateVN(result.previous.date)) +
-          '. Thay kết quả sẽ tính lại AI. Nếu đây là kỳ khác, hãy tạo lượt dự đoán mới.',
+          '. Thay kết quả sẽ tính lại AI. Hãy kiểm tra lại ngày và kỳ trước khi thay.',
           [{text:'Hủy',style:'cancel'},{text:'Thay kết quả',onPress:() => onSave(true)}]);
         return;
       }
@@ -195,12 +194,9 @@ export default function ResultInputScreen({ route, navigation }) {
     }
   };
 
-  // Điền kết quả vào ô nhập theo thứ tự GIẢM DẦN (lớn -> bé) và cập nhật ngày
+  // Điền kết quả vào ô nhập theo thứ tự GIẢM DẦN (lớn -> bé) cho ngày đã chọn
   const fillFromDraw = (draw) => {
-    if (draw.date) {
-      const d = new Date(draw.date + 'T00:00:00');
-      if (!isNaN(d.getTime())) setDate(d);
-    }
+    if (draw.date !== slot.date || (isLoto && !sameSlot(draw,slot))) return;
     if (isMb) {
       const values = draw.prizes ? draw.prizes.slice(0,lo?27:1) : draw.main.map(n=>String(n).padStart(2,'0'));
       setMbText(values.join(' '));
@@ -241,7 +237,7 @@ export default function ResultInputScreen({ route, navigation }) {
     try {
       const iso = toISODate(date);
       const info = await searchResultOnline(gameId, iso, hour);
-      if (info?.found && (!isLoto || sameSlot(info.found,slot))) {
+      if (info?.found?.date === iso && (!isLoto || sameSlot(info.found,slot))) {
         setLookup(info);
         setComparison(null);
         fillFromDraw(info.found);
@@ -277,7 +273,7 @@ export default function ResultInputScreen({ route, navigation }) {
       </TouchableOpacity>
       {showPicker ? (
         <DateTimePicker value={date} mode="date" display="default" onChange={onDateChange} minimumDate={isMb ? new Date(xsmbWindow().start+'T00:00:00') : undefined}
-          maximumDate={isMb ? new Date(xsmbWindow().end+'T23:59:59') : isLoto ? new Date(nextLotoDraw().date+'T23:59:59') : new Date()} />
+          maximumDate={new Date((isLoto ? nextLotoDraw().date : vietnamDay())+'T23:59:59')} />
       ) : null}
 
       {isLoto && <>
@@ -439,8 +435,8 @@ export default function ResultInputScreen({ route, navigation }) {
       </Card>
 
       <AppText muted size={13} style={{marginBottom:10}}>
-        {latest.length ? 'Chấm ' + latest.length + ' bộ gần nhất • ' + formatDateTimeVN(latest[0].createdAt) :
-          isLoto ? 'Không có lượt dự đoán đầy đủ cho kỳ này. Kiểm tra lại ngày và giờ quay.' : 'Hãy tạo một lượt dự đoán đầy đủ cho giải này trước khi chấm.'}
+        {latest.length ? 'Chấm ' + latest.length + ' bộ cuối của kỳ đã chọn • ' + new Date(latest[0].batch + 7 * 3600000).toISOString().slice(11,16) + ' (giờ Việt Nam)' :
+          isLoto ? 'Không có lượt dự đoán đầy đủ cho kỳ này. Kiểm tra lại ngày và giờ quay.' : 'Không có lượt dự đoán đầy đủ trong ngày đã chọn (giờ Việt Nam). Hãy chọn ngày khác.'}
       </AppText>
       <Button disabled={searching || !latest.length} loading={saving} title="💾 Lưu thủ công & so sánh" variant="success" onPress={() => onSave(false)} />
 
