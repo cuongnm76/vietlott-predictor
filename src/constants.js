@@ -2,9 +2,9 @@
 
 // Nguồn dữ liệu lịch sử trên GitHub (raw)
 export const DATA_BASE_URL =
-  'https://raw.githubusercontent.com/vietvudanh/vietlott-data/master/data';
+  'https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data';
 
-// Định nghĩa 4 (5) loại giải thưởng được hỗ trợ
+// Năm giải Vietlott và hai cách đối chiếu XSMB
 // type:
 //   'standard' -> chọn k số trong [min..max], có thể kèm số đặc biệt
 //   'digit3'   -> mỗi bộ gồm 3 chữ số (0-9), dự đoán "sets" bộ
@@ -75,48 +75,59 @@ export const GAMES = {
     color: '#7C3AED',
     desc: '2 cặp 3 chữ số (0-9)',
   },
+  xsmbLo: {
+    id:'xsmbLo', name:'Lô 2 số • Miền Bắc', short:'Lô MB', type:'xsmb',
+    mainMin:0, mainMax:99, mainCount:1, color:'#0F766E',
+    desc:'Đối chiếu 2 số cuối của cả 27 kết quả, tính cả số lặp',
+  },
+  xsmbDe: {
+    id:'xsmbDe', name:'Đề 2 số • Miền Bắc', short:'Đề MB', type:'xsmb',
+    mainMin:0, mainMax:99, mainCount:1, color:'#B45309',
+    desc:'Đối chiếu 2 số cuối giải đặc biệt',
+  },
 };
 
 export const GAME_LIST = Object.values(GAMES);
 
 export const MODEL_IDS = ['random', 'frequency', 'markov', 'bayesian', 'gap', 'adaptive'];
 
+export const RESULT_IDS = [...MODEL_IDS, 'aggregate'];
+
 export const MODEL_META = {
+  aggregate: {
+    id: 'aggregate',
+    name: 'Tổng hợp dự đoán',
+    desc: 'Ưu tiên số lặp trong 6 bộ hiển thị, chỉ bổ sung số còn thiếu từ mô phỏng.',
+  },
   random: {
     id: 'random',
     name: 'Ngẫu nhiên',
     desc: 'Chọn ngẫu nhiên, không dựa trên dữ liệu lịch sử.',
-    baseConfidence: 0.1,
   },
   frequency: {
     id: 'frequency',
     name: 'Tần suất',
     desc: 'Ưu tiên các số xuất hiện thường xuyên nhất.',
-    baseConfidence: 0.5,
   },
   markov: {
     id: 'markov',
     name: 'Markov Chain',
     desc: 'Dự báo theo xác suất chuyển tiếp giữa các kỳ.',
-    baseConfidence: 0.4,
   },
   bayesian: {
     id: 'bayesian',
     name: 'Bayesian',
     desc: 'Hậu nghiệm Dirichlet với suy giảm theo thời gian (half-life) — ước lượng xác suất hiện đại cho dữ liệu ngẫu nhiên.',
-    baseConfidence: 0.5,
   },
   gap: {
     id: 'gap',
     name: 'Chu kỳ (Gap)',
     desc: 'Phân tích khoảng cách xuất hiện — ưu tiên số "đến hạn" lâu chưa ra so với chu kỳ trung bình.',
-    baseConfidence: 0.4,
   },
   adaptive: {
     id: 'adaptive',
     name: 'Thích ứng (AI)',
     desc: 'Ensemble học trực tuyến: kết hợp mọi mô hình với trọng số tự học từ kết quả thực tế.',
-    baseConfidence: 0.6,
   },
 };
 
@@ -159,10 +170,10 @@ export const SIM_RANGE = { min: 10, max: 1000, step: 10, default: 100 };
 
 // Khóa lưu trữ AsyncStorage
 export const STORAGE_KEYS = {
-  history: (gameId) => `vp:history:${gameId}`,
-  draws: (gameId) => `vp:draws:${gameId}`,
-  lastUpdate: 'vp:lastUpdate',
-  settings: 'vp:settings',
-  modelStats: 'vp:modelStats',
-  predictions: 'vp:predictions', // danh sách dự đoán đã lưu (mọi giải)
+  history: (gameId) => `vp:v2:history:${gameId}`,
+  draws: (gameId) => `vp:v2:draws:${gameId}`,
+  lastUpdate: 'vp:v2:lastUpdate',
+  settings: 'vp:v2:settings',
+  modelStats: 'vp:v2:modelStats',
+  predictions: 'vp:v2:predictions', // danh sách dự đoán đã lưu (mọi giải)
 };

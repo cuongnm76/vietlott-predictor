@@ -3,41 +3,9 @@
  * Tự nạp các file ESM "thuần logic" qua một bộ chuyển đổi nhỏ ESM->CJS.
  * Chạy: npm test   (hoặc: node scripts/selftest.js)
  */
-const fs = require('fs');
+const {loadModule,SRC} = require('./load');
 const path = require('path');
-
-const SRC = path.join(__dirname, '..', 'src');
-const cache = {};
-
-function loadModule(absPath) {
-  const resolved = absPath.endsWith('.js') ? absPath : absPath + '.js';
-  if (cache[resolved]) return cache[resolved].exports;
-  let text = fs.readFileSync(resolved, 'utf8');
-
-  const names = new Set();
-  const re = /export\s+(?:function|const|let|var|class)\s+([A-Za-z0-9_]+)/g;
-  let m;
-  while ((m = re.exec(text))) names.add(m[1]);
-
-  text = text.replace(
-    /import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?/g,
-    'const {$1} = __require("$2");'
-  );
-  text = text.replace(/^\s*export\s+/gm, '');
-  text += `\nmodule.exports = { ${[...names].join(', ')} };`;
-
-  const dir = path.dirname(resolved);
-  const __require = (p) => {
-    if (p.startsWith('.')) return loadModule(path.resolve(dir, p));
-    return require(p);
-  };
-  const module = { exports: {} };
-  cache[resolved] = module;
-  const fn = new Function('module', 'exports', '__require', text);
-  fn(module, module.exports, __require);
-  return module.exports;
-}
-
+const random = loadModule(SRC+"/models/backtest").seeded(2026);
 const { GAMES, DEFAULT_PARAMS } = loadModule(path.join(SRC, 'constants'));
 const { parseGameData } = loadModule(path.join(SRC, 'data', 'parser'));
 const { predict, evalMainHits } = loadModule(path.join(SRC, 'models', 'predict'));
@@ -89,7 +57,7 @@ check('max3d: cặp đặc biệt 2 số 3 chữ số', m3d[0].special.length ==
 check('max3d: thu thập chữ số', Array.isArray(m3d[0].digits) && m3d[0].digits.length > 0);
 
 console.log('\n[2] Models (mỗi mô hình, mỗi giải)');
-const models = ['random', 'frequency', 'markov', 'adaptive'];
+const models = Object.keys(DEFAULT_PARAMS);
 for (const gid of ['power655', 'mega645', 'loto535', 'max3d', 'max3dpro']) {
   const game = GAMES[gid];
   // tạo dữ liệu giả đủ lớn
@@ -97,16 +65,16 @@ for (const gid of ['power655', 'mega645', 'loto535', 'max3d', 'max3dpro']) {
   if (game.type === 'digit3') {
     draws = Array.from({ length: 60 }, () => ({
       date: '2025-01-01',
-      special: [String(Math.floor(Math.random() * 1000)).padStart(3, '0'),
-                String(Math.floor(Math.random() * 1000)).padStart(3, '0')],
-      digits: Array.from({ length: 18 }, () => Math.floor(Math.random() * 10)),
+      special: [String(Math.floor(random() * 1000)).padStart(3, '0'),
+                String(Math.floor(random() * 1000)).padStart(3, '0')],
+      digits: Array.from({ length: 18 }, () => Math.floor(random() * 10)),
     }));
   } else {
     draws = Array.from({ length: 60 }, () => {
       const set = new Set();
-      while (set.size < game.mainCount) set.add(game.mainMin + Math.floor(Math.random() * (game.mainMax - game.mainMin + 1)));
+      while (set.size < game.mainCount) set.add(game.mainMin + Math.floor(random() * (game.mainMax - game.mainMin + 1)));
       const main = [...set].sort((a, b) => a - b);
-      const special = game.special ? [game.special.min + Math.floor(Math.random() * (game.special.max - game.special.min + 1))] : [];
+      const special = game.special ? [game.special.min + Math.floor(random() * (game.special.max - game.special.min + 1))] : [];
       return { date: '2025-01-01', main, special };
     });
   }
@@ -125,8 +93,8 @@ for (const gid of ['power655', 'mega645', 'loto535', 'max3d', 'max3dpro']) {
         inRange = inRange && pred.special.every((n) => n >= game.special.min && n <= game.special.max);
       }
     }
-    const conf = pred.confidence > 0 && pred.confidence <= 1;
-    check(`${gid}/${model}: số lượng+phạm vi+tin cậy`, okCount && inRange && conf);
+    const conf = pred.confidence === undefined;
+    check(`${gid}/${model}: số lượng+phạm vi+không gán xác suất`, okCount && inRange && conf);
   }
 }
 
@@ -143,7 +111,7 @@ check('evaluate: trúng 3/6', ev.hits === 3 && ev.possible === 6);
 // lịch sử giả để AI tinh chỉnh tham số
 const hist = Array.from({ length: 120 }, () => {
   const set = new Set();
-  while (set.size < 6) set.add(1 + Math.floor(Math.random() * 55));
+  while (set.size < 6) set.add(1 + Math.floor(random() * 55));
   return { date: '2025-01-01', main: [...set].sort((a, b) => a - b), special: [] };
 });
 const base = JSON.parse(JSON.stringify(DEFAULT_PARAMS));
@@ -152,7 +120,7 @@ check('recordResult: đánh giá 3 dự đoán', r.evaluated.length === 3);
 check('stats: frequency hitRate > random hitRate', stats.power655.frequency.hitRate > stats.power655.random.hitRate);
 const wAfter = stats.power655.adaptive.adaptiveWeights;
 check('AI: trọng số frequency > random sau khi học', wAfter.frequency > wAfter.random);
-check('AI: tổng trọng số ~ 1', Math.abs(wAfter.frequency + wAfter.markov + wAfter.random - 1) < 1e-6);
+check('AI: tổng trọng số ~ 1', Math.abs(Object.values(wAfter).reduce((a,b)=>a+b,0) - 1) < 1e-6);
 
 console.log('\n[4] AI tinh chỉnh tham số mô hình');
 check('evalMainHits: trả về số trong [0,6]', (() => { const h = evalMainHits('power655', hist, actual, 'frequency', { weightFactor: 1.2, minOccurrences: 1 }, null); return h >= 0 && h <= 6; })());

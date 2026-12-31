@@ -155,7 +155,7 @@ export function FrequencyHeatmap({ counts = {}, min = 1, max = 45, columns = 9 }
               }}
             >
               <Text style={{ color: intensity > 0.5 ? '#fff' : theme.text, fontWeight: '700', fontSize: 12 }}>
-                {n}
+                {min === 0 && max === 99 ? String(n).padStart(2,'0') : n}
               </Text>
               <Text style={{ color: intensity > 0.5 ? '#fff' : theme.textMuted, fontSize: 9 }}>{v}</Text>
             </View>

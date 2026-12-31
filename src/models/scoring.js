@@ -7,23 +7,9 @@ export function range(min, max) {
   return a;
 }
 
-// Chọn `count` số có điểm cao nhất, đảm bảo không trùng, có jitter để phá hòa.
-export function pickTopUnique(scores, count, min, max) {
-  const items = [];
-  for (let n = min; n <= max; n++) {
-    const base = scores[n] || 0;
-    items.push({ n, s: base + Math.random() * 1e-6 });
-  }
-  items.sort((a, b) => b.s - a.s);
-  const picked = items.slice(0, count).map((x) => x.n);
-  picked.sort((a, b) => a - b);
-  return picked;
-}
-
-// Điểm ngẫu nhiên đều
-export function randomScores(min, max) {
+export function randomScores(min, max, rng = Math.random) {
   const s = {};
-  for (let n = min; n <= max; n++) s[n] = Math.random();
+  for (let n = min; n <= max; n++) s[n] = rng();
   return s;
 }
 
@@ -68,24 +54,21 @@ export function markovScores(sets, min, max, params = {}) {
   // Đếm chuyển tiếp: với mỗi số a ở "ngữ cảnh" (hợp của `order` kỳ trước),
   // đếm số b xuất hiện ở kỳ kế tiếp.
   // trans[a][b] = count
-  const trans = {};
-  for (let t = order; t < total; t++) {
-    const context = new Set();
-    for (let k = 1; k <= order; k++) {
-      for (const a of sets[t - k]) context.add(a);
-    }
-    for (const a of context) {
-      if (!trans[a]) trans[a] = {};
-      for (const b of sets[t]) {
-        trans[a][b] = (trans[a][b] || 0) + 1;
-      }
-    }
-  }
-  // Ngữ cảnh hiện tại = `order` kỳ gần nhất
   const current = new Set();
   for (let k = 1; k <= order; k++) {
     const idx = total - k;
     if (idx >= 0) for (const a of sets[idx]) current.add(a);
+  }
+  // Only rows reachable from the current context contribute.
+  const trans = {};
+  for (let t = order; t < total; t++) {
+    const context = new Set(sets.slice(t - order, t).flat());
+    for (const a of context) {
+      if (!current.has(a)) continue;
+      const row = trans[a] || (trans[a] = { total: 0 });
+      for (const b of sets[t]) row[b] = (row[b] || 0) + 1;
+      row.total += sets[t].length;
+    }
   }
   const s = {};
   for (let b = min; b <= max; b++) {
@@ -93,11 +76,10 @@ export function markovScores(sets, min, max, params = {}) {
     for (const a of current) {
       const row = trans[a];
       if (!row) {
-        score += smoothing / (max - min + 1);
+        score += 1 / (max - min + 1);
         continue;
       }
-      let rowTotal = 0;
-      for (const key in row) rowTotal += row[key];
+      const rowTotal = row.total;
       const num = (row[b] || 0) + smoothing;
       const den = rowTotal + smoothing * (max - min + 1);
       score += num / den;
@@ -118,7 +100,7 @@ export function bayesianScores(sets, min, max, params = {}) {
   let weightSum = 0;
   for (let i = 0; i < total; i++) {
     const w = Math.pow(0.5, (total - 1 - i) / halfLife);
-    weightSum += w;
+    weightSum += w * sets[i].length;
     for (const n of sets[i]) {
       if (n < min || n > max) continue;
       counts[n] = (counts[n] || 0) + w;

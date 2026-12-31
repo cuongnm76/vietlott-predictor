@@ -1,3 +1,4 @@
+import { lotoLabel, lotoTarget } from '../data/loto';
 import React, { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, Text, Alert } from 'react-native';
 import { useApp } from '../context/AppContext';
@@ -72,17 +73,21 @@ export default function HistoryScreen() {
                   </TouchableOpacity>
                 </View>
 
-                <NumberRow
+                {p.gameId === 'loto535' && <AppText size={13} weight="700" style={{marginBottom:6}}>
+                  Kỳ dự đoán • {lotoLabel(lotoTarget(p))}
+                </AppText>}
+                <NumberRow twoDigit={game.type === 'xsmb'}
                   numbers={p.numbers}
                   special={p.special}
                   digit3={p.gameType === 'digit3'}
                   size={36}
+                  specialHits={p.result?.special}
                   hits={p.result ? (p.gameType === 'digit3' ? (p.result.all || p.result.special) : p.result.numbers) : null}
                 />
 
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                   <AppText muted size={11}>
-                    {formatDateTimeVN(p.createdAt)} • tin cậy {pct(p.confidence)}
+                    {formatDateTimeVN(p.createdAt)}
                   </AppText>
                   {p.result ? (
                     <AppText
@@ -90,7 +95,7 @@ export default function HistoryScreen() {
                       size={13}
                       color={p.result.hits > 0 ? theme.success : theme.textMuted}
                     >
-                      ✓ Trúng {p.result.hits}/{p.result.possible}
+                      ✓ {p.gameId === 'xsmbLo' ? 'Về ' + p.result.occurrences + ' lần' : 'Trúng ' + p.result.hits + '/' + p.result.possible}
                     </AppText>
                   ) : (
                     <AppText muted size={11}>
@@ -100,7 +105,7 @@ export default function HistoryScreen() {
                 </View>
                 {p.result ? (
                   <AppText muted size={11} style={{ marginTop: 4 }}>
-                    KQ ngày {formatDateVN(p.result.date)}
+                    KQ {p.result.hour ? lotoLabel(p.result) : formatDateVN(p.result.date)}
                   </AppText>
                 ) : null}
               </Card>

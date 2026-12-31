@@ -1,7 +1,7 @@
 // AI tự học: so khớp dự đoán với kết quả thực tế, cập nhật thống kê và
 // tự điều chỉnh trọng số + THAM SỐ của các mô hình để tăng độ chính xác.
-import { GAMES, DEFAULT_PARAMS } from '../constants';
-import { evalMainHits } from './predict';
+import { GAMES, RESULT_IDS, DEFAULT_PARAMS } from '../constants';
+import { evalMainHits, DEFAULT_ADAPTIVE_WEIGHTS } from './predict';
 
 export function emptyStats() {
   return {}; // stats[gameId][modelId] = {...}
@@ -11,7 +11,7 @@ export function emptyStats() {
 const ENSEMBLE_COMPONENTS = ['frequency', 'markov', 'bayesian', 'gap', 'random'];
 const DEFAULT_WEIGHTS = { frequency: 0.3, markov: 0.15, bayesian: 0.25, gap: 0.2, random: 0.1 };
 
-function ensure(stats, gameId, modelId) {
+export function ensure(stats, gameId, modelId) {
   if (!stats[gameId]) stats[gameId] = {};
   if (!stats[gameId][modelId]) {
     stats[gameId][modelId] = {
@@ -37,21 +37,25 @@ function ensure(stats, gameId, modelId) {
 // So khớp 1 dự đoán với 1 kết quả thực tế.
 export function evaluatePrediction(gameId, prediction, actual) {
   const game = GAMES[gameId];
+  if (game.type === 'xsmb') {
+    const occurrences = actual.main.filter((x) => x === prediction.numbers[0]).length;
+    return { hits: Number(occurrences > 0), possible: 1, occurrences };
+  }
   if (game.type === 'digit3') {
     // Trúng khi số dự đoán xuất hiện ở BẤT KỲ giải nào của cả kỳ quay
     const predicted = (prediction.numbers || []).map((s) => String(s).padStart(3, '0'));
     const pool = (actual.all && actual.all.length ? actual.all : actual.special || []).map((s) =>
-      String(s).padStart(3, '0')
+      String(s).padStart(3, '0'),
     );
     const realSet = new Set(pool);
     let hits = 0;
-    for (const p of predicted) if (realSet.has(p)) hits++;
+    for (const p of new Set(predicted)) if (realSet.has(p)) hits++;
     return { hits, possible: game.sets };
   }
   // standard
   const realMain = new Set(actual.main || []);
   let hits = 0;
-  for (const n of prediction.numbers || []) if (realMain.has(n)) hits++;
+  for (const n of new Set(prediction.numbers || [])) if (realMain.has(n)) hits++;
   let possible = game.mainCount;
   if (game.special && prediction.special && actual.special) {
     const realSpecial = new Set(actual.special);
@@ -62,7 +66,7 @@ export function evaluatePrediction(gameId, prediction, actual) {
 }
 
 // Cập nhật thống kê 1 mô hình
-function applyEval(stat, date, hits, possible) {
+export function applyEval(stat, date, hits, possible) {
   stat.count += 1;
   stat.totalHits += hits;
   stat.totalPossible += possible;
@@ -72,29 +76,38 @@ function applyEval(stat, date, hits, possible) {
   if (stat.history.length > 200) stat.history.shift();
 }
 
-// AI ensemble học trực tuyến: cập nhật trọng số 5 thành phần theo hiệu suất
-// đo được (kiểu multiplicative weights / Hedge có sàn khám phá).
-function tuneAdaptiveWeights(stats, gameId, learningRate = 0.3) {
+// One observation per model per draw, irrespective of how many batches were saved.
+function tuneAdaptiveWeights(stats, gameId, learningRate, observations) {
   const adaptive = ensure(stats, gameId, 'adaptive');
-  const w = adaptive.adaptiveWeights;
-  const floor = 0.04; // sàn để mọi thành phần vẫn được "khám phá"
-  // mục tiêu tỉ lệ thuận với hiệu suất từng thành phần
+  const w = adaptive.adaptiveWeights || (adaptive.adaptiveWeights = { ...DEFAULT_WEIGHTS });
+  const rates = adaptive.drawRates || (adaptive.drawRates = {});
+  const lr = Math.min(1, Math.max(0, learningRate));
   const target = {};
-  let tSum = 0;
+  let total = 0;
   for (const k of ENSEMBLE_COMPONENTS) {
-    target[k] = (stats[gameId]?.[k]?.hitRate ?? 0) + floor;
-    tSum += target[k];
+    const stat = stats[gameId][k];
+    const sample = observations[k];
+    if (sample) {
+      // Seed from saved v1/v2 statistics, excluding the just-recorded batch.
+      const aggregate =
+        rates[k] ||
+        (rates[k] = {
+          sum: (stat.totalHits - sample.hits) / sample.possible,
+          count: stat.count - sample.count,
+        });
+      aggregate.sum += sample.sum / sample.count;
+      aggregate.count++;
+    }
+    target[k] = 0.04 + (rates[k] ? rates[k].sum / rates[k].count : stat?.hitRate || 0);
+    total += target[k];
   }
-  for (const k of ENSEMBLE_COMPONENTS) target[k] /= tSum || 1;
-  // dịch dần theo tốc độ học
-  const lr = learningRate;
-  let s2 = 0;
+  let sum = 0;
   for (const k of ENSEMBLE_COMPONENTS) {
-    w[k] = (1 - lr) * (w[k] ?? DEFAULT_WEIGHTS[k]) + lr * target[k];
-    s2 += w[k];
+    w[k] = (1 - lr) * (w[k] ?? DEFAULT_WEIGHTS[k]) + (lr * target[k]) / total;
+    sum += w[k];
   }
-  for (const k of ENSEMBLE_COMPONENTS) w[k] /= s2 || 1;
-  return w;
+  for (const k of ENSEMBLE_COMPONENTS) w[k] /= sum;
+  adaptive.learningSteps = (adaptive.learningSteps || 0) + 1;
 }
 
 // Lưới tham số có thể tinh chỉnh cho từng mô hình: [min, max, step]
@@ -103,7 +116,11 @@ const TUNE_GRID = {
   markov: { order: [1, 5, 1], smoothing: [0.1, 1.0, 0.1] },
   bayesian: { alpha: [0.1, 2.0, 0.1], halfLife: [10, 100, 5] },
   gap: { gapPower: [0.5, 2.0, 0.1], mixFreq: [0, 1.0, 0.05] },
-  adaptive: { decayFactor: [0.5, 1.0, 0.05], windowSize: [10, 100, 5], learningRate: [0.1, 1.0, 0.1] },
+  adaptive: {
+    decayFactor: [0.5, 1.0, 0.05],
+    windowSize: [10, 100, 5],
+    learningRate: [0.1, 1.0, 0.1],
+  },
 };
 const INT_PARAMS = new Set(['order', 'minOccurrences', 'windowSize', 'halfLife']);
 
@@ -151,7 +168,8 @@ export function tuneParameters(stats, gameId, history, actual, baseParams = {}, 
           bestVal = v;
         }
       }
-      const moved = (1 - lr) * base + lr * bestVal;
+      // A fractional grid step would round back to base at the default learning rate.
+      const moved = lr > 0 ? bestVal : base;
       tuned[key] = snap(moved, step, lo, hi, isInt);
     }
     stat.params = tuned;
@@ -164,16 +182,43 @@ export function tuneParameters(stats, gameId, history, actual, baseParams = {}, 
 // AI điều chỉnh trọng số adaptive VÀ tinh chỉnh tham số các mô hình.
 // history: các kỳ quay TRƯỚC kỳ `actual` (để đánh giá tham số trung thực).
 // Trả về { stats, evaluated: [{id, hits, possible}] }
-export function recordResult(stats, gameId, predictions, actual, history = [], baseParams = {}, learningRate = 0.3) {
+export function recordResult(
+  stats,
+  gameId,
+  predictions,
+  actual,
+  history = [],
+  baseParams = {},
+  learningRate = 0.3,
+) {
   const evaluated = [];
+  if (!predictions.length) return { stats, evaluated };
+  const observations = {};
   for (const pred of predictions) {
     const r = evaluatePrediction(gameId, pred, actual);
     const stat = ensure(stats, gameId, pred.model);
+    const sample =
+      observations[pred.model] ||
+      (observations[pred.model] = { sum: 0, count: 0, hits: 0, possible: r.possible });
+    sample.sum += r.hits / r.possible;
+    sample.count++;
+    sample.hits += r.hits;
     applyEval(stat, actual.date, r.hits, r.possible);
     evaluated.push({ id: pred.id, hits: r.hits, possible: r.possible, digitHits: r.digitHits });
   }
   // AI cập nhật trọng số adaptive sau khi đã có hiệu suất mới
-  tuneAdaptiveWeights(stats, gameId, learningRate);
+  if (GAMES[gameId].type === 'xsmb') {
+    const ai = ensure(stats, gameId, 'adaptive');
+    ai.learningSteps = (ai.learningSteps || 0) + 1;
+    const samples = ENSEMBLE_COMPONENTS.flatMap((model) =>
+      (stats[gameId][model]?.history || []).map((r) => ({
+        day: Date.parse(r.date) / 86400000,
+        model,
+        hits: r.hits,
+      })),
+    );
+    weightModels(stats[gameId], ai, learningRate, samples);
+  } else tuneAdaptiveWeights(stats, gameId, learningRate, observations);
   // AI tinh chỉnh tham số từng mô hình để tối ưu độ chính xác
   tuneParameters(stats, gameId, history, actual, baseParams, learningRate);
   return { stats, evaluated };
@@ -183,7 +228,7 @@ export function recordResult(stats, gameId, predictions, actual, history = [], b
 export function summarizeStats(stats, gameId) {
   const out = {};
   const g = stats[gameId] || {};
-  ['random', 'frequency', 'markov', 'bayesian', 'gap', 'adaptive'].forEach((m) => {
+  RESULT_IDS.forEach((m) => {
     const s = g[m];
     out[m] = s
       ? { hitRate: s.hitRate, count: s.count, bestHits: s.bestHits, totalHits: s.totalHits }
@@ -204,4 +249,35 @@ export function recommendModel(stats, gameId) {
     }
   });
   return { model: best, hitRate: bestRate < 0 ? 0 : bestRate };
+}
+
+export function weightModels(models, ai, learningRate, samples) {
+  const lr = Math.max(0, Math.min(1, learningRate));
+  const influence = 1 - Math.pow(1 - lr, ai.learningSteps);
+  const keys = Object.keys(DEFAULT_ADAPTIVE_WEIGHTS);
+  const rates = Object.fromEntries(keys.map((k) => [k, models[k]?.hitRate || 0]));
+
+  if (samples) {
+    const latest = samples.reduce((d, r) => Math.max(d, r.day), -Infinity);
+    ai.periods = {};
+    for (const k of keys) {
+      const own = samples.filter((r) => r.model === k);
+      const base = rates[k];
+      ai.periods[k] = [30, 90, 180, Infinity].map((days) => {
+        const recent = own.filter((r) => latest - r.day < days);
+        const hits = recent.reduce((sum, r) => sum + r.hits, 0);
+        return days === Infinity
+          ? { count: models[k]?.count || 0, hits: models[k]?.totalHits || 0 }
+          : { count: recent.length, hits };
+      });
+      // Shrink short samples toward the lifetime rate by 30 observations.
+      rates[k] =
+        ai.periods[k].reduce((sum, r) => sum + (r.hits + 30 * base) / (r.count + 30), 0) / 4;
+    }
+  }
+  const total = keys.reduce((sum, k) => sum + rates[k] + 0.04, 0);
+  for (const k of keys) {
+    const target = (rates[k] + 0.04) / total;
+    ai.adaptiveWeights[k] = (1 - influence) * DEFAULT_ADAPTIVE_WEIGHTS[k] + influence * target;
+  }
 }
